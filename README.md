@@ -545,5 +545,4 @@ records what this is being built as, and what that rules out.
 
 ## Contributing · Security · License
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) ·
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · MIT ([LICENSE](LICENSE))
+[CONTRIBUTING.md](CONTRIBUTING.md) · MIT ([LICENSE](LICENSE))
