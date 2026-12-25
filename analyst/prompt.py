@@ -6,7 +6,7 @@ from typing import Any
 
 #: Recorded with every run. Raise it when the instructions or what the tools report change, so runs
 #: made under different rules are never mixed up.
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 
 SYSTEM_PROMPT = """\
 You are a careful data analyst. You answer one what-if question about a table of past data by \

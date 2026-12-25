@@ -1,7 +1,6 @@
 # Study 1: does the agent beat a script?
 
-Status: **draft**. The shops and the scripts are built. The agent has not been graded, and the design
-below is not frozen.
+Status: **design frozen 2026-12-25**, before any shop from seed 1000 was generated.
 
 **Question.** When a what-if has a hidden trap, does an agent that picks its experiments one at a time
 answer better than code that needs no language model?
@@ -10,8 +9,8 @@ If not, the app should run the script and use the model only where the script ca
 
 ## The shops
 
-`worlds.py` generates 156 weeks of sales with a known true answer to "What if we doubled our ad
-spend?". Tests check that a careless answer fails on each trap, and that a model which knows the trap
+`worlds.py` generates 156 weeks of sales with a known true answer to "What would happen to units sold
+if we doubled our ad spend?". Tests check that a careless answer fails on each trap, and that a model which knows the trap
 recovers the truth.
 
 | Shop | Trap | Right answer |
@@ -58,16 +57,27 @@ has been fixed. The study therefore uses new shops, from seed 1000.
 "Visits" beats every script that allows for all columns, because nothing in the numbers says that
 visits are a *result* of ads. The column's name does.
 
-## Proposed design, not frozen
+## Design
 
 - **Shops**: 20 of each kind, 180 in total, seeds 1000 to 1019.
-- **Compared**: the agent; the same model choosing one experiment with no feedback; and the scripts.
+- **Compared**: the agent (`gpt-5.4-mini`, prompt version 4); `one_choice`, where the same model picks
+  one experiment from the column summary and code runs it with the same backwards check as the best
+  script; and the four scripts.
 - **Main result**: the agent's share right minus the best practice script's ("big model, checked"),
   averaged over the nine kinds, with a 95% range from resampling shops within each kind.
 - **Decision rule**: the agent chooses the experiments in the app only if it is at least 5 points
   better, that range is above zero, and it misleads no more often. Otherwise the script runs, and the
   model is kept for what the script cannot do.
-- **Estimated cost**: $2 to $3 with `gpt-5.4-mini`, from $0.01 per run in the first ten real runs.
+- **Failed runs**: retried up to twice, then graded unhelpful. All runs are saved and counted.
+- **Cost**: at most $4 including practice. If that stops it early, only complete sets of nine count.
+- **Prediction**, by Claude, made before the practice below: the agent wins on "visits" and loses on
+  average.
+
+### Practice before freezing
+
+One shop of each kind (seed 0), to check that the runner works. The agent was right on 4 of 9 and
+`one_choice` on 6 of 9, for $0.12. Nothing about the agent was changed afterwards. Every run is in
+`data/evaluation/agent_vs_script/practice-models/`.
 
 ## Limits
 
@@ -77,4 +87,8 @@ visits are a *result* of ads. The column's name does.
   model most of all. It also has few columns to allow for.
 - One question, one table layout, one language model.
 
-    python3 -m studies.agent_vs_script.run_scripts --seeds 30
+## Run it
+
+    python3 -m studies.agent_vs_script.run_scripts --first-seed 1000 --seeds 20 --out <folder>/scripts.jsonl
+    python3 -m studies.agent_vs_script.run_models --first-seed 1000 --seeds 20 --out <folder> --limit-usd 3.88
+    python3 -m studies.agent_vs_script.analyse <folder>

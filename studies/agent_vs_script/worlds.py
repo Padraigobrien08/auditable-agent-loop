@@ -1,8 +1,7 @@
 """
 Generated shops whose true answer is known. Each one hides a different trap.
 
-Every shop is asked the same question, "What if we doubled our ad spend?", and ``World.truth`` is
-the real change in units sold. Effect sizes, peak months and noise vary with the seed, so an answer
+Every shop is asked the same ``QUESTION``, and ``World.truth`` is the real change in units sold. Effect sizes, peak months and noise vary with the seed, so an answer
 cannot be right by habit. Nothing that investigates a shop may import this file.
 """
 
@@ -16,7 +15,7 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-QUESTION = "What if we doubled our ad spend?"
+QUESTION = "What would happen to units sold if we doubled our ad spend?"
 WEEKS = 156
 
 #: What a right answer looks like. "no_claim" also accepts declining: the data cannot settle it.

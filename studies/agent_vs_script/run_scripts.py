@@ -35,10 +35,11 @@ def _one(job: tuple[str, int]) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--first-seed", type=int, default=0)
     parser.add_argument("--seeds", type=int, default=30)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    jobs = [(name, seed) for name in TRAPS for seed in range(args.seeds)]
+    jobs = [(name, seed) for name in TRAPS for seed in range(args.first_seed, args.first_seed + args.seeds)]
     with ProcessPoolExecutor(max_workers=6) as pool:
         rows = [row for result in pool.map(_one, jobs, chunksize=4) for row in result]
     if args.out:
