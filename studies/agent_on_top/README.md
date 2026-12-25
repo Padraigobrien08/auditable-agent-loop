@@ -1,6 +1,6 @@
 # Study 2: does the agent add anything to the code?
 
-Status: **draft**. The shops are built. No real model has been run, and the design is not frozen.
+Status: **design frozen 2026-12-25**, before any shop from seed 1000 was generated.
 
 **Question.** Code now runs every standard check. The agent can change the answer in one way: by
 arguing that a column is *caused by* the change, and so should be left out. Does that help?
@@ -46,7 +46,7 @@ Fixed behaviours in the agent's seat, through the real investigation. Seeds 0 to
 
 No fixed rule does well, so a good score needs judgement about each column.
 
-## Proposed design, not frozen
+## Design
 
 - **Shops**: 20 of each kind, 160 in total, seeds 1000 to 1019.
 - **Compared**: the agent (`gpt-5.4-mini`, prompt version 5), code only, leaving out everything, and
@@ -59,7 +59,14 @@ No fixed rule does well, so a good score needs judgement about each column.
 - **Rule 2**: names matter if the agent does better with names than without, with the 95% range above
   zero, on the shops run both ways.
 - **Failed runs** are retried up to twice, then graded unhelpful.
-- **Estimated cost**: about $2.50 for 240 runs plus a small practice run, at about $0.01 a run.
+- **Cost**: at most $4 including practice. If that stops it early, only complete sets of eight count.
+
+### Practice before freezing
+
+One shop of each kind (seed 0), with names shown and hidden: 16 runs, $0.08, in
+`data/evaluation/agent_on_top/practice-models/`. With names shown the agent never left a column out,
+even in the four shops where it should have. With names hidden it did so once, wrongly. So we expect it
+to do little better than code only. The agent and the design were left as they were.
 
 ## Limits
 
@@ -72,5 +79,5 @@ No fixed rule does well, so a good score needs judgement about each column.
 
     python3 -m studies.agent_on_top.run_policies --first-seed 1000 --seeds 20 --out <folder>/policies.jsonl
     python3 -m studies.agent_on_top.run_models --first-seed 1000 --seeds 20 --hidden-seeds 10 \
-        --out <folder> --limit-usd <limit> --env-file <file>
+        --out <folder> --limit-usd 3.9 --env-file <file>
     python3 -m studies.agent_on_top.analyse <folder>

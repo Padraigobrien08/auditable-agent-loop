@@ -117,8 +117,9 @@ real harm here.
 | Study | Prediction | Outcome |
 |---|---|---|
 | 1 | Claude: the agent wins on "visits" and loses on average | Half right: it lost on average, and did not win on "visits" |
-| 2 | Claude: the agent beats code only, and loses most of that advantage when names are hidden | not run |
-| 2 | Padraig: | |
+| 2 | Claude, before any practice: the agent beats code only, and loses most of that advantage when names are hidden | not run |
+| 2 | Claude, after 16 practice runs: the agent does little better than code only | not run |
+| 2 | Padraig: none recorded before the run | |
 
 ## Cost so far
 
