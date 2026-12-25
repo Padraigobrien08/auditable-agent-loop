@@ -79,6 +79,8 @@ If a simpler version wins, we ship that and publish the result.
    model. Nine ranges held the truth and one run was confidently wrong:
    [`the runs`](../../data/evaluation/analyst/2026-12-25-ads-question/README.md).
 2. Trap datasets and the first study.
+   *Datasets and scripts built 2026-12-25* in
+   [`studies/agent_vs_script/`](../../studies/agent_vs_script/README.md). The agent has not been graded.
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.
 5. The lead agent, for open questions and automatic insights, and the second study.

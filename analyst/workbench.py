@@ -258,13 +258,19 @@ class Workbench:
         )
 
     def _reverse(self, name: str, fitted: _Fitted, driver: str) -> Result:
-        """Does last week's outcome predict this week's driver, beyond the driver's own past?"""
+        """
+        Does last week's outcome predict this week's driver, beyond the driver's own past?
+
+        Everything the model allows for is held fixed here too. Otherwise a price cut that lasts for
+        weeks and comes with extra ads would look like sales driving the ads.
+        """
         frame = self._data.explored
         outcome = fitted.settings["outcome"]
+        others = [d for d in fitted.settings["drivers"] if d != driver]
         earlier = pd.DataFrame(
             {
                 self._data.time_column: frame[self._data.time_column],
-                driver: frame[driver],
+                **{column: frame[column] for column in (driver, *others)},
                 "previous_outcome": frame[outcome].shift(1),
                 "previous_driver": frame[driver].shift(1),
             }
@@ -273,9 +279,9 @@ class Workbench:
             earlier,
             {
                 "outcome": driver,
-                "drivers": ["previous_driver", "previous_outcome"],
+                "drivers": ["previous_driver", "previous_outcome", *others],
                 "season": fitted.settings["season"],
-                "trend": False,
+                "trend": fitted.settings["trend"],
                 "delays": {},
             },
         )
