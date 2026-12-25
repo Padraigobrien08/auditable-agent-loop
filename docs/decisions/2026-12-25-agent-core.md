@@ -75,7 +75,9 @@ If a simpler version wins, we ship that and publish the result.
 ## Order
 
 1. The investigator answers the shop ads question, with its steps shown live.
-   *Built 2026-12-25* in `analyst/`, tested with a scripted model. Not yet run with a real one.
+   *Built 2026-12-25* in `analyst/`, then run ten times with a real
+   model. Nine ranges held the truth and one run was confidently wrong:
+   [`the runs`](../../data/evaluation/analyst/2026-12-25-ads-question/README.md).
 2. Trap datasets and the first study.
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.

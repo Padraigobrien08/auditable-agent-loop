@@ -61,8 +61,25 @@ def test_no_model_can_be_fitted_after_the_held_back_weeks_are_opened():
     fit = call("fit", outcome="units_sold", drivers=BOTH, season=True)
     later = call("fit", outcome="units_sold", drivers=["price"])
     compare = call("compare", outcome="units_sold")
-    assert "no new models" in _errors([[fit], [compare], [later]])[0]
-    assert "already been used" in _errors([[fit], [compare], [compare]])[0]
+    rival = call("fit", outcome="units_sold", drivers=BOTH)
+    assert "no new models" in _errors([[fit, rival], [compare], [later]])[0]
+    assert "already been used" in _errors([[fit, rival], [compare], [compare]])[0]
+
+
+def test_one_model_cannot_be_compared_with_nothing():
+    fit = call("fit", outcome="units_sold", drivers=BOTH, season=True)
+    assert "nothing to be compared with" in _errors([[fit], [call("compare", outcome="units_sold")]])[0]
+
+
+def test_a_model_that_predicts_well_for_the_wrong_reason_is_dropped():
+    # Without price, both models miss the unseen weeks about equally. Only one allows for December.
+    ads, seasonal = (call("fit", outcome="units_sold", drivers=["ad_spend"], season=s) for s in (False, True))
+    events = _run([[ads], [seasonal], *GOOD_RUN[4:]])
+    assert events[1].result["columns_not_tried_in_any_model"] == ["price"]
+    compared = next(e for e in events if e.tool == "compare")
+    assert compared.result["dropped_because_a_fuller_model_changes_the_effect"] == {"m1": "m2"}
+    units = events[-1].finding.outcomes[0]
+    assert units.low < 0.08 < units.high < 0.2
 
 
 def test_answers_need_a_simulation_and_a_useful_model():

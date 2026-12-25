@@ -62,6 +62,8 @@ class Workbench:
         self._models: dict[str, _Fitted] = {}
         self._kept: list[str] | None = None
         self.useful = False
+        #: The kept models' ranges do not all overlap, so a middle value would describe none of them.
+        self.disagree = False
         self.outcomes: list[OutcomeRange] = []
         self.changes: dict[str, float] = {}
 
@@ -152,6 +154,7 @@ class Workbench:
             {
                 "model": name,
                 "effects": effects,
+                "columns_not_tried_in_any_model": self._untried(outcome),
                 "typical_miss_percent": round(float(misses.abs().mean()), 1),
                 "largest_misses": [
                     {"week": str(t)[:10], "actual_minus_predicted_percent": round(float(v), 1)}
@@ -167,6 +170,12 @@ class Workbench:
                 },
             },
         )
+
+    def _untried(self, outcome: str) -> list[str]:
+        """Columns that could explain the outcome and have not been in a model of it yet."""
+        used = {d for f in self._models.values() if f.settings["outcome"] == outcome for d in f.settings["drivers"]}
+        calculated = {i.result for i in self._data.identities()}
+        return [c for c in self._data.metrics if c not in used | calculated | {outcome}]
 
     def _fit(self, frame: pd.DataFrame, settings: dict[str, Any]) -> DriverModel:
         try:
@@ -292,6 +301,8 @@ class Workbench:
         models = {n: f.model for n, f in self._models.items() if f.settings["outcome"] == outcome}
         if not models:
             raise ToolError(f"No fitted model explains {outcome!r}.")
+        if len(models) < 2:
+            raise ToolError("One model has nothing to be compared with. Fit a rival explanation first.")
         held_back = slice(self._data.explored_rows, None)
         actual = self._data.frame[outcome].iloc[held_back].to_numpy(dtype=float)
 
@@ -312,20 +323,44 @@ class Workbench:
             gap = score - scores[best]
             if gap.mean() <= gap.std(ddof=1) / math.sqrt(len(gap)):
                 kept.append(name)
+        # Predicting well does not make a model's effects right: ads and sales can rise together every
+        # December. So between models that predict equally well, one that leaves something out goes if
+        # adding it moves an effect.
+        misled = {n: by for n in kept if (by := self._corrected_by(n, kept))}
+        kept = [n for n in kept if n not in misled]
         self._kept = kept
         dropped = [n for n in scores if n not in kept]
         return Result(
             f"On {len(actual)} unseen weeks, kept {', '.join(kept)}"
-            + (f" and dropped {', '.join(dropped)}" if dropped else ""),
+            + (f" and dropped {', '.join(dropped)}" if dropped else "")
+            + "".join(
+                f". {n} predicts as well as {by}, but its effect changes once {by} allows for more"
+                for n, by in misled.items()
+            ),
             {
                 "weeks": len(actual),
                 "typical_miss_percent": {n: round(float(s.mean()), 1) for n, s in scores.items()},
                 "always_guessing_the_average_misses_by_percent": round(float(always_average.mean()), 1),
                 "kept": kept,
                 "dropped": dropped,
+                "dropped_because_a_fuller_model_changes_the_effect": misled,
                 "better_than_guessing": self.useful,
             },
         )
+
+    def _corrected_by(self, name: str, kept: list[str]) -> str | None:
+        """A kept model that allows for everything this one does and more, and disagrees with it."""
+        small = self._models[name]
+        for other in kept:
+            full = self._models[other]
+            if not _terms(small.settings) < _terms(full.settings):
+                continue
+            for driver in small.settings["drivers"]:
+                claimed = outcome_ratio(small.model, {driver: 0.1}).value
+                allowed = outcome_ratio(full.model, {driver: 0.1}, level=_CLEAR_LEVEL)
+                if not allowed.low <= claimed <= allowed.high:
+                    return other
+        return None
 
     # --- simulate ---------------------------------------------------------
 
@@ -355,6 +390,7 @@ class Workbench:
         value = math.exp(float(np.mean([math.log(r.value) for r in ratios.values()])))
         low, high = min(r.low for r in ratios.values()), max(r.high for r in ratios.values())
         self.changes = changes
+        self.disagree = max(r.low for r in ratios.values()) > min(r.high for r in ratios.values())
         self.outcomes = [
             OutcomeRange(name=outcome, value=value - 1, low=low - 1, high=high - 1, clear=clear(1), basis="estimated")
         ]
@@ -398,9 +434,21 @@ class Workbench:
         if not main.clear:
             return f"There’s no clear sign that {what} would change {name}."
         verb = "raise" if main.value > 0 else "cut"
+        if self.disagree:
+            near, far = sorted(round(abs(100 * v)) for v in (main.low, main.high))
+            return (
+                f"{what[0].upper()}{what[1:]} would probably {verb} {name}, but the data can’t say "
+                f"whether by {near}% or {far}%."
+            )
         size = round(abs(100 * main.value))
         amount = f"about {size}%" if size else "less than 1%"
         return f"{what[0].upper()}{what[1:]} would probably {verb} {name} by {amount}."
+
+
+def _terms(settings: dict[str, Any]) -> set[tuple[str, Any]]:
+    """Everything a model allows for, so one can be checked for containing another."""
+    drivers = {(d, n) for d in settings["drivers"] for n in settings["delays"].get(d, [0])}
+    return drivers | {(c, True) for c in ("season", "trend") if settings[c]}
 
 
 def _describe_change(driver: str, change: float) -> str:

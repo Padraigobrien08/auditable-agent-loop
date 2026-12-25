@@ -15,7 +15,7 @@ from typing import Any, Literal
 from .data import Dataset
 from .events import Event, Finding
 from .numbers import is_stated, is_supported, numbers_in
-from .prompt import SYSTEM_PROMPT, TOOLS
+from .prompt import PROMPT_VERSION, SYSTEM_PROMPT, TOOLS
 from .workbench import Result, ToolError, Workbench
 
 
@@ -80,7 +80,7 @@ def investigate(
             models_tried=bench.models_tried, models_kept=bench.models_kept,
         )
 
-    yield event("started", 0, arguments={"question": question})
+    yield event("started", 0, arguments={"question": question, "prompt_version": PROMPT_VERSION})
 
     for round_ in range(1, budget.max_rounds + 1):
         if round_ == budget.max_rounds - 2:
