@@ -540,8 +540,9 @@ itself.
 [observability](docs/observability.md) · [auth](docs/auth-api.md) ·
 [artifact delivery](docs/artifact-delivery.md) · [extending](docs/extending.md)
 
-**Direction:** [docs/decisions/2026-08-11-showcase-direction.md](docs/decisions/2026-08-11-showcase-direction.md)
-records what this is being built as, and what that rules out.
+**Direction:** this is becoming a what-if simulator for tabular data. That part is not built yet;
+everything above describes what runs today. The plan is
+[docs/decisions/2026-12-25-what-if-simulator.md](docs/decisions/2026-12-25-what-if-simulator.md).
 
 ## Contributing · Security · License
 
