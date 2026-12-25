@@ -105,6 +105,7 @@ and fourth questions. Its recorded predictions stay as written, and apply only t
 Each step is reviewed before the next starts.
 
 1. **Demo dataset.** Small sales data with known true effects, including one misleading link.
+   *Built 2026-12-25:* `scripts/build_sales_dataset.py` writes `demo/datasets/shop_sales.csv`.
 2. **`simulate_scenario` tool.** Answers one price question offline, from the command line.
 3. **Competing models.** Several candidates, held-out checks, and a range that reflects their
    disagreement.
