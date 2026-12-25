@@ -27,7 +27,7 @@ from analyst.workbench import ToolError, Workbench
 
 from .score import Answer, grade
 from .scripts import DRIVER, OUTCOME
-from .worlds import QUESTION, TRAPS, build
+from .worlds import QUESTION, TRAPS, World, build
 
 _WORKERS = 6
 _ATTEMPTS = 3
@@ -117,7 +117,8 @@ def one_choice(data: Dataset, model: Model) -> tuple[Answer, float, list[Any]]:
     return answer, turn.cost_usd, log
 
 
-ARMS: dict[str, Callable[[Dataset, Model], tuple[Answer, float, list[Any]]]] = {
+Arm = Callable[[Dataset, Model], tuple[Answer, float, list[Any]]]
+ARMS: dict[str, Arm] = {
     "agent": agent,
     "one_choice": one_choice,
 }
@@ -136,8 +137,29 @@ class Metered:
         return turn
 
 
+#: One run: seed, kind of shop, and who answers.
+Job = tuple[int, str, str]
+
+
 def run_all(model: Model, seeds: range, out: Path, limit_usd: float, model_name: str) -> int:
-    """Returns how many runs were left undone because of the limit."""
+    """Study 1: both arms on every kind. Returns how many runs the limit left undone."""
+    # Seed by seed, so stopping at the limit leaves complete sets of nine.
+    jobs = [(seed, name, who) for seed in seeds for name in TRAPS for who in ARMS]
+    return run_jobs(
+        jobs, lambda job: build(job[1], job[0]), lambda job: ARMS[job[2]], model, out, limit_usd, model_name
+    )
+
+
+def run_jobs(
+    jobs: list[Job],
+    shop: Callable[[Job], World],
+    arm: Callable[[Job], Arm],
+    model: Model,
+    out: Path,
+    limit_usd: float,
+    model_name: str,
+) -> int:
+    """Run, grade and save every job not already saved. Returns how many the limit left undone."""
     out.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
     done: set[tuple[str, str, int]] = set()
@@ -149,7 +171,7 @@ def run_all(model: Model, seeds: range, out: Path, limit_usd: float, model_name:
             spent += row["cost_usd"]
     reserved, skipped = 0.0, 0
 
-    def one(job: tuple[int, str, str]) -> None:
+    def one(job: Job) -> None:
         nonlocal spent, reserved, skipped
         seed, name, who = job
         with lock:
@@ -157,13 +179,13 @@ def run_all(model: Model, seeds: range, out: Path, limit_usd: float, model_name:
                 skipped += 1
                 return
             reserved += _SET_ASIDE_USD
-        world, metered = build(name, seed), Metered(model)
+        world, metered = shop(job), Metered(model)
         # A run the provider never let finish is recorded, and graded unhelpful.
         answer, failed = Answer(claims_effect=False, declined=True), True
         log: list[Any] = []
         for attempt in range(_ATTEMPTS):
             try:
-                answer, _, log = ARMS[who](Dataset(world.frame, "week"), metered)
+                answer, _, log = arm(job)(Dataset(world.frame, "week"), metered)
                 failed = False
                 break
             except (RunFailed, ModelUnavailable):
@@ -181,8 +203,7 @@ def run_all(model: Model, seeds: range, out: Path, limit_usd: float, model_name:
             with (out / f"model-{who}.jsonl").open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(row) + "\n")
 
-    # Seed by seed, so stopping at the limit leaves complete sets of nine.
-    jobs = [(s, name, who) for s in seeds for name in TRAPS for who in ARMS if (who, name, s) not in done]
+    jobs = [(seed, name, who) for seed, name, who in jobs if (who, name, seed) not in done]
     with ThreadPoolExecutor(_WORKERS) as pool:
         list(pool.map(one, jobs))
     print(f"{len(jobs) - skipped} runs, {skipped} left undone, ${spent:.2f} spent in this folder")

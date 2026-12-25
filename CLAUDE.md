@@ -69,6 +69,12 @@ that was broken.
 - Keep suppressions narrow and justified (`# noqa: BLE001` at a defensive boundary, not blanket).
 - Explain _why_ in comments, not what. Module docstrings state the boundary the file owns.
 
+## Studies
+
+- `studies/` holds the experiments behind the analyst's design. Record every result, good or bad, in
+  `studies/FINDINGS.md`, with its source, how to repeat it and what it does not show.
+- Freeze a study's design in a commit before generating its shops. Seeds below 1000 are for practice.
+
 ## Repo etiquette
 
 - Never commit to `main`; branch, PR, and let CI run.

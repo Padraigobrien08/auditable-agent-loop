@@ -25,14 +25,16 @@ def load(folder: Path) -> pd.DataFrame:
     )
 
 
-def difference(rows: pd.DataFrame, who: str, outcome: str = "right") -> tuple[float, float, float]:
+def difference(
+    rows: pd.DataFrame, who: str, outcome: str = "right", baseline: str = BASELINE
+) -> tuple[float, float, float]:
     """``who`` minus the baseline, averaged over the kinds, with a 95% range.
 
     Paired: both answered the same shops. Shops are resampled within each kind.
     """
     hit = rows.assign(hit=(rows["grade"] == outcome).astype(float))
     wide = hit.pivot(index=["world", "seed"], columns="who", values="hit")
-    gaps = (wide[who] - wide[BASELINE]).dropna()
+    gaps = (wide[who] - wide[baseline]).dropna()
     rng = np.random.default_rng(0)
     means, resampled = [], []
     for _, gap in gaps.groupby("world"):
