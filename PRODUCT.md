@@ -8,19 +8,23 @@ product
 
 The **primary audience is a technical reviewer** evaluating the engineering — someone who arrives with no account, no context, and little patience, and who forms a judgement in under five minutes. They are not trying to analyse a company; they are trying to find out whether the reasoning is real and whether the claims hold up under a drill-down. See [`docs/demo-script.md`](docs/demo-script.md).
 
-The **modelled end user** is an operator or analyst who needs results they can trust without ambiguity — traceable, isolated, inspectable runs rather than a black-box model answer. They ask a question, read the answer, then verify the evidence behind it. The product is designed for them; it is currently *shown* to reviewers.
+The **modelled end user** is an operator or analyst who needs results they can trust without ambiguity — traceable, isolated, inspectable runs rather than a black-box model answer. They ask a what-if, read the range, change an assumption, and check the evidence behind it. The product is designed for them; it is currently *shown* to reviewers.
 
 Access is tiered by cost (see [`docs/decisions/2026-08-11-showcase-direction.md`](docs/decisions/2026-08-11-showcase-direction.md)): **replay** of recorded investigations with no account, a **guest** tier running the deterministic chain in one click, and an **adaptive** tier running the full agentic loop, unlocked by an invite code at registration.
 
 ## Product Purpose
 
-An **auditable agentic analysis platform over tabular data**, with SEC EDGAR as the flagship dataset. A user states a goal in plain language; an investigation loop generates hypotheses, chooses experiments adaptively from intermediate results, updates evidence, challenges its own findings, and stops for an explicit typed reason. The product returns an evidence-linked conclusion with a confidence read, inline chart evidence, and a path from any claim down to the rows it came from.
+A **what-if simulator for tabular data**. A user uploads a table or opens a demo dataset and asks what would happen if something changed. An agent loop tests several models of the data, challenges them, and returns a range with the assumptions behind it, which the user can edit and rerun. It also surfaces the main drivers and unusual changes without being asked. The plan is [`docs/decisions/2026-12-25-what-if-simulator.md`](docs/decisions/2026-12-25-what-if-simulator.md).
+
+**Built today:** the investigation loop over past data, with evidence links, a critic and typed stop reasons. **Not built yet:** simulating scenarios, editable assumptions, automatic insights and the Studies page.
 
 The governing invariant: **the LLM plans and interprets; deterministic code computes.** No number in a trace is produced by a language model.
 
 Success is a run the user trusts: every claim links to evidence, every experiment has typed inputs and outputs, every run is reproducible from persisted structured state, and the interface never implies more certainty than the evidence supports. Uncertainty and failure are first-class outputs — `insufficient_evidence` is a valid, honest answer, not a degraded one.
 
-EDGAR is an adapter, not the architecture. The same loop, evidence model, and trace surfaces run over an arbitrary uploaded dataset.
+Every link between columns is labelled **exact**, **estimated** or **assumed**. An estimate the data cannot prove is causal is shown as a range and labelled "estimated, not proven".
+
+SEC EDGAR is one data adapter, and is leaving the main path. The loop, evidence model and trace run over any uploaded table.
 
 ## Brand Personality
 

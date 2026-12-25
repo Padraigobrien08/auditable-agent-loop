@@ -1,8 +1,9 @@
 # Direction: how much of honest reasoning is the scaffold, and how much the model?
 
-Date: 2026-10-05 · Status: **accepted**
+Date: 2026-10-05 · Status: **paused 2026-12-25, never run**. The active plan is
+[`2026-12-25-what-if-simulator.md`](./2026-12-25-what-if-simulator.md); its W5 says what is reused.
 
-Becomes the active plan. It replaces the *sequencing* of
+As accepted on 2026-10-05: this became the active plan. It replaces the *sequencing* of
 [`2026-08-11-showcase-direction.md`](./2026-08-11-showcase-direction.md); that file's hosting and
 spend decisions (D1–D8, as amended by
 [`2026-08-14-static-replay-showcase.md`](./2026-08-14-static-replay-showcase.md)) still hold. The
