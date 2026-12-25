@@ -44,12 +44,12 @@ def test_an_unpriced_model_is_refused(client, prices):
 
 def test_a_run_is_streamed_and_charged_to_the_day(client, monkeypatch):
     monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Scripted(GOOD_RUN, cost_usd=0.01))
-    app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=0.21)
+    app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=0.17)
     response = app.post(URL, json={"question": QUESTION})
     events = [json.loads(line) for line in response.text.splitlines()]
     assert events[0]["kind"] == "started"
     assert events[-1]["finding"]["status"] == "answered"
-    # The first run really cost 0.07, so 0.07 + 0.15 is over the limit.
+    # The first run really cost 0.03, so 0.03 + 0.15 is over the limit.
     assert app.post(URL, json={"question": QUESTION}).status_code == 429
 
 

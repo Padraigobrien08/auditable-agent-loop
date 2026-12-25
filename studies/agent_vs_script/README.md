@@ -131,6 +131,10 @@ One shop of each kind (seed 0), to check that the runner works. The agent was ri
 
 ## Run it
 
+The analyst was redesigned because of this study, so these commands now test the new one, and its
+backwards check raises fewer false alarms, which also helps the scripts. To repeat the study as it was
+run, check out `0986c9c`.
+
     python3 -m studies.agent_vs_script.run_scripts --first-seed 1000 --seeds 20 --out <folder>/scripts.jsonl
     python3 -m studies.agent_vs_script.run_models --first-seed 1000 --seeds 20 --out <folder> --limit-usd 3.88
     python3 -m studies.agent_vs_script.analyse <folder>

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   columnLabel,
+  dependence,
   fitEffects,
   groupByRound,
-  modelVerdicts,
   readEvents,
   type Finding,
   type InvestigationEvent,
@@ -14,10 +14,13 @@ import {
 import { describeStep, formatChange } from "@/lib/what-if";
 
 const TITLES: Record<string, string> = {
+  scope: "Read the question",
   look: "Looked at the data",
   fit: "Tried a model",
   challenge: "Tried to prove it wrong",
-  compare: "Tested on weeks it hadn’t seen",
+  depends_on: "Checked what the answer rests on",
+  leave_out: "Argued a column doesn’t belong",
+  test_unseen: "Tested on weeks it hadn’t seen",
   simulate: "Ran the what-if",
 };
 
@@ -25,23 +28,22 @@ type Status = "idle" | "running" | "done" | "stopped" | "failed";
 
 const pct = (percent: number) => formatChange(percent / 100, 1);
 
-function Step({ event, verdict }: Readonly<{ event: InvestigationEvent; verdict?: "kept" | "dropped" }>) {
+function Step({ event }: Readonly<{ event: InvestigationEvent }>) {
   const effects = event.ok ? fitEffects(event) : [];
+  const rests = dependence(event);
   return (
     <div className="min-w-0">
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-medium">{TITLES[event.tool ?? ""] ?? "Tried a step"}</span>
-        {verdict ? (
-          <span
-            className={`rounded-full border px-2 text-[13px] ${
-              verdict === "kept"
-                ? "border-[var(--status-success-border)] text-[var(--status-success-ink)]"
-                : "border-[var(--border)] text-[var(--muted)]"
-            }`}
-          >
-            {verdict === "kept" ? "Kept" : "Dropped"}
-          </span>
-        ) : null}
+        <span
+          className={`rounded-full border px-2 text-[13px] ${
+            event.by === "code"
+              ? "border-[var(--border)] text-[var(--muted)]"
+              : "border-[var(--accent)] text-[var(--accent)]"
+          }`}
+        >
+          {event.by === "code" ? "Standard check" : "Agent"}
+        </span>
       </p>
       {event.why ? <p className="mt-1 max-w-[65ch]">{event.why}</p> : null}
       <p className="mt-1 max-w-[65ch] text-[13px] text-[var(--muted)]">
@@ -65,12 +67,23 @@ function Step({ event, verdict }: Readonly<{ event: InvestigationEvent; verdict?
           ))}
         </dl>
       ) : null}
+      {rests.length ? (
+        <dl className="mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[13px]">
+          {rests.map((r) => (
+            <div key={r.label} className="contents">
+              <dt className="text-[var(--muted)]">{r.label}</dt>
+              <dd className="text-right font-medium tabular-nums">{pct(r.percent)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }
 
 function Answer({ finding }: Readonly<{ finding: Finding }>) {
   const [main, ...others] = finding.outcomes;
+  const leftOut = Object.entries(finding.left_out ?? {});
   return (
     <section aria-label="Answer" className="mt-8">
       <h2 className="max-w-[24ch] text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
@@ -85,6 +98,12 @@ function Answer({ finding }: Readonly<{ finding: Finding }>) {
       {others.map((o) => (
         <p key={o.name} className="mt-1 text-[var(--muted)]">
           {columnLabel(o.name)}: {formatChange(o.value)}, likely {formatChange(o.low)} to {formatChange(o.high)}.
+        </p>
+      ))}
+      {leftOut.map(([column, reason]) => (
+        <p key={column} className="mt-4 max-w-[65ch]">
+          <span className="font-medium">This rests on the agent’s judgement.</span> It left out{" "}
+          {columnLabel(column).toLowerCase()}: {reason}
         </p>
       ))}
       {finding.doubts.length || finding.would_settle_it ? (
@@ -156,7 +175,6 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
   const running = status === "running";
   const finding = events.find((e) => e.kind === "finding")?.finding ?? null;
   const rounds = groupByRound(events);
-  const verdicts = modelVerdicts(events);
 
   return (
     <section aria-label="Investigation" className="text-[15px] leading-relaxed">
@@ -174,7 +192,8 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
       </div>
       {status === "idle" ? (
         <p className="mt-3 max-w-[60ch] text-[var(--muted)]">
-          An agent will test different explanations of the shop’s past sales, and you can watch it work.
+          Code runs the standard checks on the shop’s past sales. Then an agent looks for reasons the answer is
+          wrong. You can watch both work.
         </p>
       ) : null}
 
@@ -201,7 +220,7 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
                   ) : null}
                   <div className={steps.length > 1 ? "grid gap-6 md:grid-cols-2" : ""}>
                     {steps.map((event) => (
-                      <Step key={event.seq} event={event} verdict={event.tool === "fit" ? verdicts.get(String(event.result.model)) : undefined} />
+                      <Step key={event.seq} event={event} />
                     ))}
                   </div>
                 </div>

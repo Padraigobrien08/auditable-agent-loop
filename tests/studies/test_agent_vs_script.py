@@ -91,7 +91,7 @@ def test_the_backwards_check_only_fires_when_the_cause_runs_backwards(name, fit,
         bench = Workbench(Dataset(build(name, seed).frame, "week"))
         bench.fit("units_sold", **fit)
         fired += bench.challenge("m1", "ad_spend", "reverse").data["clear_sign_of_reverse"]
-    assert fired >= 0.9 * len(SEEDS) if expected else fired <= 0.2 * len(SEEDS)
+    assert fired >= 0.9 * len(SEEDS) if expected else fired <= 0.1 * len(SEEDS)
 
 
 def test_nothing_that_answers_can_see_the_truth():

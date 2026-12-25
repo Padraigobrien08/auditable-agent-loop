@@ -23,13 +23,16 @@ const RUN: InvestigationEvent[] = [
   fit(2, 1, "m1", 28.9),
   fit(3, 2, "m2", 7.9),
   fit(4, 2, "m3", 7.7),
-  event(5, { tool: "compare", round: 3, summary: "Compared", result: { kept: ["m2", "m3"], dropped: ["m1"] } }),
+  event(5, {
+    tool: "depends_on", by: "code", round: 3, summary: "Rests on",
+    result: { with_everything: { percent: 7.9 }, if_left_out: { price: { percent: 9.1 }, "time of year": { percent: 31.5 } } },
+  }),
   event(6, {
     kind: "finding", round: 4, tool: "finish",
     finding: {
       status: "answered", headline: "Doubling ad spend would probably raise units sold by about 8%.",
       outcomes: [{ name: "units_sold", value: 0.078, low: 0.06, high: 0.097, clear: true, basis: "estimated" }],
-      changes: { ad_spend: 1 }, doubts: ["Ads may just follow busy weeks."], would_settle_it: "A test.", models_tried: 3, models_kept: 2,
+      changes: { ad_spend: 1 }, doubts: ["Ads may just follow busy weeks."], would_settle_it: "A test.", left_out: { store_visits: "Ads bring the visits." }, models_tried: 3, models_kept: 2,
     },
   }),
 ];
@@ -68,7 +71,6 @@ it("shows each step as it arrives, then the answer above them", async () => {
   await push(RUN.slice(0, 2));
   expect(screen.getByText("Trying m1.")).toBeTruthy();
   expect(screen.getByText("+28.9%")).toBeTruthy();
-  expect(screen.queryByText("Dropped")).toBeNull();
   expect(screen.getByText("Deciding what to try next")).toBeTruthy();
 
   await push(RUN.slice(2));
@@ -78,8 +80,12 @@ it("shows each step as it arrives, then the answer above them", async () => {
   expect(answer.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText(/Likely \+6% to \+10%/)).toBeTruthy();
   expect(screen.getByText("2 experiments at the same time")).toBeTruthy();
-  expect(screen.getAllByText("Kept")).toHaveLength(2);
-  expect(screen.getAllByText("Dropped")).toHaveLength(1);
+  expect(screen.getAllByText("Agent")).toHaveLength(3);
+  expect(screen.getAllByText("Standard check")).toHaveLength(1);
+  expect(screen.getAllByText(/^(Everything|Without)/).map((e) => e.textContent)).toEqual([
+    "Everything allowed for", "Without time of year", "Without price",
+  ]);
+  expect(screen.getByText(/It left out store visits: Ads bring the visits\./)).toBeTruthy();
 });
 
 it("says so when the run breaks off without an answer", async () => {

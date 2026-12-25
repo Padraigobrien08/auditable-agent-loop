@@ -16,6 +16,8 @@ export type Finding = {
   changes: Record<string, number>;
   doubts: string[];
   would_settle_it: string | null;
+  /** Columns the agent argued are results of the change, with its reasons. */
+  left_out?: Record<string, string>;
   models_tried: number;
   models_kept: number;
 };
@@ -24,6 +26,8 @@ export type InvestigationEvent = {
   investigator: string;
   seq: number;
   round: number;
+  /** Code runs the standard checks; the agent picks the rest. Missing in older recordings. */
+  by?: "agent" | "code";
   kind: "started" | "step" | "finding" | "failed";
   tool: string | null;
   why: string | null;
@@ -66,15 +70,6 @@ export function groupByRound(events: InvestigationEvent[]): InvestigationEvent[]
   return groups;
 }
 
-/** What became of each model once they were checked on unseen weeks. */
-export function modelVerdicts(events: InvestigationEvent[]): Map<string, "kept" | "dropped"> {
-  const compared = events.find((e) => e.tool === "compare" && e.ok);
-  const verdicts = new Map<string, "kept" | "dropped">();
-  for (const name of (compared?.result.kept as string[] | undefined) ?? []) verdicts.set(name, "kept");
-  for (const name of (compared?.result.dropped as string[] | undefined) ?? []) verdicts.set(name, "dropped");
-  return verdicts;
-}
-
 type FitEffect = {
   if_up_10_percent: number;
   if_up_10_likely: [number, number];
@@ -91,6 +86,21 @@ export function fitEffects(event: InvestigationEvent): EffectLine[] {
       ? { driver, doubled: true, percent: e.if_doubled_percent, likely: e.if_doubled_likely }
       : { driver, doubled: false, percent: e.if_up_10_percent, likely: e.if_up_10_likely },
   );
+}
+
+export type Dependence = { label: string; percent: number };
+
+/** The answer with everything allowed for, then with each thing left out, biggest move first. */
+export function dependence(event: InvestigationEvent): Dependence[] {
+  if (event.tool !== "depends_on" || !event.ok) return [];
+  const all = event.result.with_everything as { percent: number };
+  const without = event.result.if_left_out as Record<string, { percent: number }>;
+  const rows = Object.entries(without).map(([name, e]) => ({
+    label: `Without ${columnLabel(name).toLowerCase()}`,
+    percent: e.percent,
+  }));
+  rows.sort((a, b) => Math.abs(b.percent - all.percent) - Math.abs(a.percent - all.percent));
+  return [{ label: "Everything allowed for", percent: all.percent }, ...rows];
 }
 
 /** "ad_spend" -> "Ad spend" */

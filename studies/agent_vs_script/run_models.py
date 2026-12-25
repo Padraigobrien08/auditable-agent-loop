@@ -22,7 +22,7 @@ from typing import Any
 from agentic.simulation import SimulationError, fit_driver_model, outcome_ratio
 from analyst import Budget, Dataset, Model, investigate
 from analyst.investigator import ModelUnavailable
-from analyst.prompt import PROMPT_VERSION, TOOLS
+from analyst.prompt import FIT_TOOL, PROMPT_VERSION
 from analyst.workbench import ToolError, Workbench
 
 from .score import Answer, grade
@@ -85,7 +85,7 @@ def one_choice(data: Dataset, model: Model) -> tuple[Answer, float, list[Any]]:
             {"role": "system", "content": _ONE_CHOICE_PROMPT},
             {"role": "user", "content": f"{QUESTION}\n\nThe table:\n{json.dumps(bench.look().data)}"},
         ],
-        [next(t for t in TOOLS if t["function"]["name"] == "fit"), _DECLINE],
+        [FIT_TOOL, _DECLINE],
     )
     log = [{"tool": c.name, "arguments": c.arguments} for c in turn.tool_calls]
     declined = Answer(claims_effect=False, declined=True)
@@ -159,7 +159,8 @@ def run_all(model: Model, seeds: range, out: Path, limit_usd: float, model_name:
             reserved += _SET_ASIDE_USD
         world, metered = build(name, seed), Metered(model)
         # A run the provider never let finish is recorded, and graded unhelpful.
-        answer, log, failed = Answer(claims_effect=False, declined=True), [], True
+        answer, failed = Answer(claims_effect=False, declined=True), True
+        log: list[Any] = []
         for attempt in range(_ATTEMPTS):
             try:
                 answer, _, log = ARMS[who](Dataset(world.frame, "week"), metered)

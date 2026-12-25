@@ -37,6 +37,8 @@ class Finding(_Record):
     changes: dict[str, float] = {}
     doubts: list[str] = []
     would_settle_it: str | None = None
+    #: Columns the agent argued are results of the change, each with its reason.
+    left_out: dict[str, str] = {}
     models_tried: int = 0
     models_kept: int = 0
 
@@ -46,6 +48,8 @@ class Event(_Record):
     seq: int
     #: Steps that share a round were asked for at the same time.
     round: int
+    #: Whether the model chose this step, or it is one of the checks code always runs.
+    by: Literal["agent", "code"] = "agent"
     kind: Literal["started", "step", "finding", "failed"]
     tool: str | None = None
     #: The model's reason for this step, or null if it was withheld for an unsupported number.

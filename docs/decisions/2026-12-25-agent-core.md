@@ -13,17 +13,28 @@ and a much smaller one.
 
 ## The investigator
 
-One function: `investigate(question, data, budget) -> finding`. The model picks one tool at a time,
-reads the result, says why it is taking the next step, and stops when it can defend an answer.
+One function: `investigate(question, data, budget) -> finding`.
+
+*Changed 2026-12-25.* At first the model chose every experiment. In
+[the first study](../../studies/agent_vs_script/README.md) that was right on 44% of shops, against 83%
+for a script, mostly because it stopped early and skipped tests. The work is now split:
+
+1. **The model reads the question**: which column changes, by how much, and which column is asked about.
+2. **Code runs the standard checks**, every time: the simple view; a main model that allows for every
+   column, the season, a trend and delays; whether the effect runs backwards; and how the answer moves
+   when each thing is left out.
+3. **The model challenges the result**, one step at a time, with the tools below.
+4. **Code finishes**: one test on unseen weeks, then the what-if.
 
 | Tool | What it does |
 |---|---|
-| `look` | summarise columns, or show where a model misses most |
-| `fit` | fit a model the agent describes: outcome, drivers, season, trend, delay |
+| `leave_out` | take out a column because the change itself causes it. Refused without a link in the data |
+| `fit` | try another model |
 | `challenge` | test whether an effect is chance, or runs backwards |
-| `compare` | score the surviving models on weeks they have not seen |
-| `simulate` | run the what-if through the surviving models |
-| `finish` | answer, or decline and say what data would settle it |
+| `finish` | give the doubts, and what data would settle it |
+
+Only `leave_out` can change the answer, and the page then says that the answer rests on the agent's
+judgement. The data cannot show which of two linked columns causes the other.
 
 Code does all the arithmetic. The model describes a model to fit; it never writes code or numbers.
 
@@ -82,7 +93,9 @@ If a simpler version wins, we ship that and publish the result.
    *Datasets and scripts built 2026-12-25* in
    [`studies/agent_vs_script/`](../../studies/agent_vs_script/README.md). Finished the same day: the agent was right on
    44% of shops and the best script on 83%, so **the agent should not choose the experiments alone**.
-   What replaces that is not decided yet.
+   Redesigned in response: code always runs the standard checks, and the agent reads the question and
+   then challenges the result. It can change the answer in one way, by arguing that a column is caused
+   by the change, and only if the data shows a link. Not yet tested with a real model.
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.
 5. The lead agent, for open questions and automatic insights, and the second study.

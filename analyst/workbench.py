@@ -23,6 +23,11 @@ from .events import OutcomeRange
 #: is no effect, which is too often to claim one.
 _CLEAR_LEVEL = 0.95
 
+#: The backwards check is stricter still, because one false alarm withholds the whole answer. On 3,000
+#: generated shops this took false alarms from about 1 in 20 to 1 in 100, and still caught every shop
+#: whose sales really drove its ads. A weaker backwards link than theirs could be missed.
+_BACKWARDS_LEVEL = 0.99
+
 #: Random reshuffles behind a "chance" challenge.
 _SHUFFLES = 200
 _MAX_DELAY = 8
@@ -113,7 +118,7 @@ class Workbench:
         if self._kept is not None:
             raise ToolError("The held-back weeks have been opened, so no new models can be fitted.")
         delays = delays or {}
-        self._check_columns(outcome, drivers, delays)
+        self.check_columns(outcome, drivers, delays)
         names = sorted(set(drivers))
         settings = {
             "outcome": outcome,
@@ -191,7 +196,7 @@ class Workbench:
         except SimulationError as exc:
             raise ToolError(str(exc)) from exc
 
-    def _check_columns(self, outcome: str, drivers: list[str], delays: dict[str, list[int]]) -> None:
+    def check_columns(self, outcome: str, drivers: list[str], delays: dict[str, list[int]] | None = None) -> None:
         if not drivers:
             raise ToolError("Name at least one driver.")
         for column in (outcome, *drivers):
@@ -209,7 +214,7 @@ class Workbench:
                     f"{relation.result} = {relation.left} × {relation.right} exactly, so part of this "
                     f"is arithmetic. Model {rest or 'one of them'} instead; {relation.result} follows."
                 )
-        for driver, periods in delays.items():
+        for driver, periods in (delays or {}).items():
             if driver not in drivers:
                 raise ToolError(f"{driver!r} has a delay but is not a driver.")
             if any(not 0 <= n <= _MAX_DELAY for n in periods):
@@ -286,7 +291,7 @@ class Workbench:
             },
         )
         effect = outcome_ratio(reverse, {"previous_outcome": 0.1})
-        strict = outcome_ratio(reverse, {"previous_outcome": 0.1}, level=_CLEAR_LEVEL)
+        strict = outcome_ratio(reverse, {"previous_outcome": 0.1}, level=_BACKWARDS_LEVEL)
         clear = not strict.low <= 1 <= strict.high
         return Result(
             f"{'Some' if clear else 'No clear'} sign that last week's {_label(outcome)} "
@@ -296,6 +301,99 @@ class Workbench:
                 "driver_change_after_outcome_up_10_percent": _pct(effect.value),
                 "likely": [_pct(effect.low), _pct(effect.high)],
                 "clear_sign_of_reverse": clear,
+            },
+        )
+
+    # --- the standard checks ----------------------------------------------
+
+    def settings(self, name: str) -> dict[str, Any]:
+        return self._models[name].settings
+
+    def columns_to_allow_for(self, outcome: str, changed: list[str]) -> list[str]:
+        """Every column that is not the outcome, a change being asked about, or arithmetic."""
+        calculated = {i.result for i in self._data.identities()}
+        return [c for c in self._data.metrics if c not in calculated | {outcome, *changed}]
+
+    def depends_on(self, name: str, changes: dict[str, float]) -> Result:
+        """How the answer moves when each thing the model allows for is left out in turn."""
+        settings = self._models[name].settings
+        without: dict[str, dict[str, Any]] = {
+            d: {**settings, "drivers": [x for x in settings["drivers"] if x != d],
+                "delays": {k: v for k, v in settings["delays"].items() if k != d}}
+            for d in settings["drivers"] if d not in changes
+        }
+        without |= {
+            label: {**settings, key: empty}
+            for key, label, empty in (
+                ("season", "time of year", False), ("trend", "trend", False), ("delays", "delays", {})
+            )
+            if settings[key]
+        }
+        base = self._estimate(settings, changes)
+        table = {label: self._estimate(s, changes) for label, s in without.items()}
+        most = max(table, key=lambda k: abs(table[k]["percent"] - base["percent"]), default=None)
+        return Result(
+            f"With everything allowed for: {signed(base['percent'])}."
+            + (
+                f" Leaving out {_label(most)} moves it most, to {signed(table[most]['percent'])}"
+                if most else ""
+            ),
+            {"model": name, "with_everything": base, "if_left_out": table},
+        )
+
+    def _estimate(self, settings: dict[str, Any], changes: dict[str, float]) -> dict[str, Any]:
+        ratio = outcome_ratio(self._fit(self._data.explored, settings), changes)
+        return {"percent": _pct(ratio.value), "likely": [_pct(ratio.low), _pct(ratio.high)]}
+
+    def leave_out(self, name: str, column: str, changes: dict[str, float]) -> tuple[str, Result]:
+        """
+        Refit without a column said to be a result of the change. Returns the new model's name.
+
+        The data cannot show which of two linked columns causes the other, so that part rests on the
+        reason given. It can show there is no link at all, and then the claim is refused.
+        """
+        settings = self._models[name].settings
+        if column in changes:
+            raise ToolError(f"{column!r} is what the question changes.")
+        if column not in settings["drivers"]:
+            raise ToolError(f"{name} does not allow for {column!r}.")
+        rest = [d for d in settings["drivers"] if d != column]
+        link = self._fit(self._data.explored, {**settings, "outcome": column, "drivers": rest})
+        strict = outcome_ratio(link, changes, level=_CLEAR_LEVEL)
+        moved = _pct(outcome_ratio(link, changes).value)
+        if strict.low <= 1 <= strict.high:
+            raise ToolError(f"The data shows no clear link from the change to {column!r}, so it stays in.")
+        delays = {d: n for d, n in settings["delays"].items() if d != column}
+        fitted = self.fit(settings["outcome"], rest, settings["season"], settings["trend"], delays)
+        new = fitted.data["model"]
+        before = self._estimate(settings, changes)
+        after = self._estimate(self._models[new].settings, changes)
+        return new, Result(
+            f"{_label(column).capitalize()} moves {signed(moved)} with the change. Without it, the answer "
+            f"goes from {signed(before['percent'])} to {signed(after['percent'])}",
+            {"model": new, "left_out": column, "column_moves_percent": moved, "before": before, "after": after},
+        )
+
+    def test_unseen(self, name: str) -> Result:
+        """Score one finished model on the held-back weeks. No model can be fitted afterwards."""
+        if self._kept is not None:
+            raise ToolError("The held-back weeks have already been used.")
+        fitted = self._models[name]
+        outcome = fitted.settings["outcome"]
+        actual = self._data.frame[outcome].iloc[self._data.explored_rows :].to_numpy(dtype=float)
+        predicted = fitted.model.predict(self._data.frame).iloc[self._data.explored_rows :].to_numpy()
+        miss = float(np.mean(np.abs(predicted / actual - 1)))
+        guess = float(np.mean(np.abs(self._data.explored[outcome].mean() / actual - 1)))
+        self._kept, self.useful = [name], miss < guess
+        return Result(
+            f"On {len(actual)} unseen weeks it missed by {100 * miss:.1f}% on average. "
+            f"Guessing the average misses by {100 * guess:.1f}%",
+            {
+                "model": name,
+                "weeks": len(actual),
+                "typical_miss_percent": round(100 * miss, 1),
+                "always_guessing_the_average_misses_by_percent": round(100 * guess, 1),
+                "better_than_guessing": self.useful,
             },
         )
 
@@ -378,12 +476,15 @@ class Workbench:
             raise ToolError("Give at least one change.")
         if any(change <= -1 for change in changes.values()):
             raise ToolError("Nothing can fall by 100% or more.")
-        outcome = self._models[self._kept[0]].settings["outcome"]
         using = [n for n in self._kept if set(changes) <= set(self._models[n].settings["drivers"])]
         if not using:
             raise ToolError(f"No kept model includes {', '.join(changes)}.")
+        return self.answer_from(using, changes)
 
+    def answer_from(self, using: list[str], changes: dict[str, float]) -> Result:
+        """Work out the answer from these models, refitted on every week."""
         # The held-back weeks have done their job, so the final numbers use all the data.
+        outcome = self._models[using[0]].settings["outcome"]
         models = {n: self._fit(self._data.frame, self._models[n].settings) for n in using}
         ratios = {n: outcome_ratio(m, changes) for n, m in models.items()}
         strict = [outcome_ratio(m, changes, level=_CLEAR_LEVEL) for m in models.values()]
@@ -415,7 +516,7 @@ class Workbench:
             f"likely {signed(_pct(low))} to {signed(_pct(high))}, from {len(using)} "
             f"model{'s' if len(using) > 1 else ''}",
             {
-                "changes_percent": changes_percent,
+                "changes_percent": {d: round(100 * c, 1) for d, c in changes.items()},
                 "by_model_percent": {
                     n: {"value": _pct(r.value), "likely": [_pct(r.low), _pct(r.high)]}
                     for n, r in ratios.items()

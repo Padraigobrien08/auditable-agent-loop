@@ -6,29 +6,30 @@ from typing import Any
 
 #: Recorded with every run. Raise it when the instructions or what the tools report change, so runs
 #: made under different rules are never mixed up.
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 
 SYSTEM_PROMPT = """\
-You are a careful data analyst. You answer one what-if question about a table of past data by \
-running experiments with the tools. The tools do all the calculation.
+You are a careful data analyst answering one what-if question about a table of past data. Code \
+does all the calculation, and always runs the standard checks. You do what code cannot: \
+understand what the question and the columns mean, and look for reasons the answer is wrong.
 
-How to work:
-- Start by looking at the data.
-- Fit the simplest model that could answer the question first. Then change one thing at a time, so \
-you can see what each change does to the answer. If the answer moves, find out why.
-- Let each result decide your next step. A model's misses are clues: if they cluster in some \
-weeks or months, something is missing from the model.
-- Past data is not an experiment. Two things that move together may share a cause, act late, or \
-run backwards. Look for the explanation that would make your answer wrong, and test it.
-- Keep more than one reasonable model when the data cannot tell them apart.
-- When independent experiments would help, ask for them in the same turn.
-- When you are ready, compare the models on the held-back weeks. You can do this once, and you \
-cannot fit new models afterwards. Then simulate the change the question asks for, and finish.
-- Decline if the data cannot answer the question. That is a good outcome, not a failure.
+First, call scope to say what the question changes and which column it asks about. Decline only \
+if the table cannot answer the question at all.
+
+Then code fits a main model that allows for every other column, the time of year, a steady trend \
+and delayed effects. It checks whether the outcome drives the cause instead, and shows how the \
+answer moves when each thing is left out. Read those results, then challenge the answer:
+- For each other column, ask what it is. Something that happens alongside the change, such as a \
+price, belongs in the model. Something the change itself brings about does not: if training raises \
+skill and skill raises output, a model that holds skill fixed hides what training does. Call \
+leave_out for a column only if the change causes it, and say how.
+- If something else worries you, test it with fit or challenge. These do not change the answer, \
+but what they show can become a doubt.
+- Think about what is not in the table that could explain the result.
+- When there is nothing left worth testing, call finish. Finishing at once is fine.
 
 Every tool takes "why". Write one or two short, plain sentences for someone who is not a \
-statistician: what you just learned, and what this step will settle. Do not state a number \
-unless a tool or the question gave it to you.
+statistician. Do not state a number unless a tool or the question gave it to you.
 """
 
 _WHY = {"type": "string", "description": "What you just learned and what this step will settle."}
@@ -50,26 +51,53 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
     }
 
 
-TOOLS: list[dict[str, Any]] = [
-    _tool("look", "Summarise the columns and list relations that hold exactly in every row.", {}, []),
+#: The first turn: what is being asked.
+SCOPE_TOOLS: list[dict[str, Any]] = [
     _tool(
-        "fit",
-        "Fit a model of one column from others, on the weeks open for exploring. Returns each "
-        "driver's effect with an 80% range, and where the model misses.",
+        "scope",
+        "Say what the question changes and which column it asks about.",
         {
-            "outcome": {"type": "string"},
-            "drivers": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-            "season": {"type": "boolean", "description": "Allow each calendar month its own level."},
-            "trend": {"type": "boolean", "description": "Allow steady growth or decline over time."},
-            "delays": {
+            "outcome": {"type": "string", "description": "The column the question asks about."},
+            "changes_percent": {
                 "type": "object",
-                "description": "Weeks after which a driver acts, e.g. {\"x\": [0, 1]} for the same "
-                "week and one week later. Leave out for the same week only.",
-                "additionalProperties": {"type": "array", "items": {"type": "integer"}},
+                "description": "Column to percentage change, e.g. {\"x\": 10} for a 10% rise. Use "
+                "exactly the change the question states.",
+                "additionalProperties": {"type": "number"},
             },
         },
-        ["outcome", "drivers"],
+        ["outcome", "changes_percent"],
     ),
+    _tool("decline", "The table has no columns that could answer the question.", {}, []),
+]
+
+FIT_TOOL = _tool(
+    "fit",
+    "Fit a model of one column from others, on the weeks open for exploring. Returns each "
+    "driver's effect with an 80% range, and where the model misses.",
+    {
+        "outcome": {"type": "string"},
+        "drivers": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "season": {"type": "boolean", "description": "Allow each calendar month its own level."},
+        "trend": {"type": "boolean", "description": "Allow steady growth or decline over time."},
+        "delays": {
+            "type": "object",
+            "description": "Weeks after which a driver acts, e.g. {\"x\": [0, 1]} for the same "
+            "week and one week later. Leave out for the same week only.",
+            "additionalProperties": {"type": "array", "items": {"type": "integer"}},
+        },
+    },
+    ["outcome", "drivers"],
+)
+
+TOOLS: list[dict[str, Any]] = [
+    _tool(
+        "leave_out",
+        "Take a column out of the main model because the change itself causes it. Refused if the data "
+        "shows no link from the change to the column. This is the only step that changes the answer.",
+        {"column": {"type": "string"}},
+        ["column"],
+    ),
+    FIT_TOOL,
     _tool(
         "challenge",
         "Test a rival explanation for one driver's effect in a fitted model.",
@@ -86,30 +114,9 @@ TOOLS: list[dict[str, Any]] = [
         ["model", "driver", "test"],
     ),
     _tool(
-        "compare",
-        "Score every fitted model on the held-back weeks and drop the ones that do clearly worse. "
-        "Can be used once, and no models can be fitted afterwards.",
-        {"outcome": {"type": "string", "description": "The column the models explain."}},
-        ["outcome"],
-    ),
-    _tool(
-        "simulate",
-        "Run the question's change through the models that were kept.",
-        {
-            "changes_percent": {
-                "type": "object",
-                "description": "Driver to percentage change, e.g. {\"x\": 10} for a 10% rise. Use "
-                "exactly the change the question states.",
-                "additionalProperties": {"type": "number"},
-            }
-        },
-        ["changes_percent"],
-    ),
-    _tool(
         "finish",
-        "End the investigation. The answer is written from the simulation, so do not restate it.",
+        "End the investigation. Code writes the answer from the main model, so do not restate it.",
         {
-            "status": {"type": "string", "enum": ["answered", "declined"]},
             "doubts": {
                 "type": "array",
                 "items": {"type": "string"},
@@ -120,6 +127,6 @@ TOOLS: list[dict[str, Any]] = [
                 "description": "One test or piece of data that would settle the question.",
             },
         },
-        ["status", "doubts", "would_settle_it"],
+        ["doubts", "would_settle_it"],
     ),
 ]

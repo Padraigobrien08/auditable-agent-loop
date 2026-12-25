@@ -22,18 +22,15 @@ def call(name: str, **arguments: Any) -> ToolCall:
     return ToolCall(id=f"call_{name}", name=name, arguments=json.dumps({"why": "Because.", **arguments}))
 
 
-FINISH = call("finish", status="answered", doubts=["Past data is not proof."], would_settle_it="A test.")
+SCOPE = call("scope", outcome="units_sold", changes_percent={"ad_spend": 100})
+FINISH = call("finish", doubts=["Past data is not proof."], would_settle_it="A test.")
 
 GOOD_RUN: list[list[ToolCall]] = [
-    [call("look")],
-    [call("fit", outcome="units_sold", drivers=["ad_spend"])],
+    [SCOPE],
     [
         call("fit", outcome="units_sold", drivers=BOTH, season=True),
-        call("fit", outcome="units_sold", drivers=BOTH, season=True, trend=True),
+        call("challenge", model="m2", driver="ad_spend", test="chance"),
     ],
-    [call("challenge", model="m2", driver="ad_spend", test="chance")],
-    [call("compare", outcome="units_sold")],
-    [call("simulate", changes_percent={"ad_spend": 100})],
     [FINISH],
 ]
 
@@ -46,5 +43,5 @@ class Scripted:
 
     def __call__(self, messages, tools) -> ModelTurn:
         self.messages = messages
-        calls = self._rounds.pop(0) if self._rounds else [call("look")]
+        calls = self._rounds.pop(0) if self._rounds else [call("nothing")]
         return ModelTurn(tool_calls=calls, cost_usd=self._cost)
