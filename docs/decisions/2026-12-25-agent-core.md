@@ -1,8 +1,8 @@
 # Plan: the new agent core
 
-Date: 2026-12-25 · Status: **proposed, awaiting approval**. Nothing here is built.
+Date: 2026-12-25 · Status: **accepted**. "Order" marks what is built.
 
-Extends [`2026-12-25-what-if-simulator.md`](./2026-12-25-what-if-simulator.md). If accepted, it
+Extends [`2026-12-25-what-if-simulator.md`](./2026-12-25-what-if-simulator.md). It
 replaces W4 and steps 3–7 there.
 
 ## Why a new core
@@ -20,7 +20,7 @@ reads the result, says why it is taking the next step, and stops when it can def
 |---|---|
 | `look` | summarise columns, or show where a model misses most |
 | `fit` | fit a model the agent describes: outcome, drivers, season, trend, delay |
-| `challenge` | test a rival explanation, such as a delayed or reversed effect |
+| `challenge` | test whether an effect is chance, or runs backwards |
 | `compare` | score the surviving models on weeks they have not seen |
 | `simulate` | run the what-if through the surviving models |
 | `finish` | answer, or decline and say what data would settle it |
@@ -75,6 +75,7 @@ If a simpler version wins, we ship that and publish the result.
 ## Order
 
 1. The investigator answers the shop ads question, with its steps shown live.
+   *Built 2026-12-25* in `analyst/`, tested with a scripted model. Not yet run with a real one.
 2. Trap datasets and the first study.
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.

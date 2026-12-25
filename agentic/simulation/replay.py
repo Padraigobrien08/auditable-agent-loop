@@ -47,6 +47,8 @@ def outcome_ratio(
     model: DriverModel,
     changes: Mapping[str, float],
     assumptions: Mapping[str, float] | None = None,
+    *,
+    level: float = RANGE_LEVEL,
 ) -> Ratio:
     """
     Combined effect of ``changes`` (driver -> fractional change, 0.10 for +10%).
@@ -67,7 +69,7 @@ def outcome_ratio(
     shift = float(steps @ elasticities)
     loading = steps * np.array([e.driver not in assumptions for e in model.effects])
     spread = math.sqrt(max(0.0, float(loading @ model.covariance @ loading)))
-    margin = t_critical(RANGE_LEVEL, model.degrees_of_freedom) * spread
+    margin = t_critical(level, model.degrees_of_freedom) * spread
     return Ratio(math.exp(shift), math.exp(shift - margin), math.exp(shift + margin))
 
 

@@ -248,8 +248,10 @@ export function WhatIfScreen({ initial }: Readonly<{ initial: WhatIfResult }>) {
   const changed = Object.values(scenario.changes).some((c) => c !== 0);
 
   return (
-    <div className="mx-auto max-w-5xl text-[15px] leading-relaxed">
-      <h1 className="text-2xl font-semibold tracking-tight">{result.title}: what if?</h1>
+    <section aria-labelledby="try-it" className="text-[15px] leading-relaxed">
+      <h2 id="try-it" className="text-2xl font-semibold tracking-tight">
+        Try your own changes
+      </h2>
       <p className="mt-1 max-w-[65ch] text-[var(--muted)]">
         Replays the last {result.periods_replayed} weeks with your changes, using what {result.rows} weeks of sales
         suggest. Demo data, made up for this example.
@@ -303,7 +305,7 @@ export function WhatIfScreen({ initial }: Readonly<{ initial: WhatIfResult }>) {
       </div>
 
       <section className="mt-12">
-        <h2 className="text-lg font-semibold">What this is based on</h2>
+        <h3 className="text-lg font-semibold">What this is based on</h3>
         <ul className="mt-4 border-b border-[var(--border)]">
           <Basis tag="Exact">
             <p>{result.identity.label}</p>
@@ -324,6 +326,6 @@ export function WhatIfScreen({ initial }: Readonly<{ initial: WhatIfResult }>) {
           data, and doesn’t yet compare other explanations.
         </p>
       </section>
-    </div>
+    </section>
   );
 }

@@ -100,3 +100,37 @@ def test_refuses_what_it_cannot_estimate():
 @pytest.mark.parametrize(("dof", "exact"), [(30, 1.3104), (60, 1.2958), (142, 1.2876)])
 def test_t_critical_matches_published_tables(dof, exact):
     assert t_critical(0.80, dof) == pytest.approx(exact, abs=0.001)
+
+
+def test_a_delayed_effect_is_found_where_it_acts():
+    frame = _frame()
+    # Ads act one week late: move the ad column a week earlier than the sales it caused.
+    frame["ad_spend"] = frame["ad_spend"].shift(-1)
+    frame = frame.dropna()
+    now, late = (
+        fit_driver_model(
+            frame, outcome="units_sold", drivers=["price", "ad_spend"], time_column="week",
+            delays={"ad_spend": (n,)},
+        ).effect("ad_spend").elasticity
+        for n in (0, 1)
+    )
+    assert 2**late - 1 == pytest.approx(0.08, abs=0.04)
+    assert abs(now) < abs(late) / 2
+
+
+def test_predictions_match_the_fit_and_leave_unknown_delays_blank():
+    frame = _frame()
+    model = fit_driver_model(
+        frame, outcome="units_sold", drivers=["price", "ad_spend"], time_column="week",
+        delays={"ad_spend": (0, 2)}, trend=True,
+    )
+    predicted = model.predict(frame)
+    assert predicted.isna().sum() == 2
+    actual = pd.Series(frame["units_sold"].to_numpy(), index=predicted.index)
+    assert np.allclose((np.log(actual) - np.log(predicted)).dropna(), model.residuals)
+
+
+def test_two_rows_for_one_week_are_refused():
+    frame = _frame()
+    with pytest.raises(UnusableDataError):
+        _fit(pd.concat([frame, frame.head(1)]))

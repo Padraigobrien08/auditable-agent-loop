@@ -18,6 +18,7 @@ import pandas as pd
 
 from agentic.simulation import DriverModel, SimulationError, fit_driver_model, outcome_ratio, replay
 from agentic.simulation.drivers import RANGE_LEVEL
+from analyst import Dataset
 from backend.schemas.what_if import (
     WhatIfDriver,
     WhatIfEffect,
@@ -95,6 +96,14 @@ def _load(slug: str) -> tuple[pd.DataFrame, DriverModel]:
         time_column=dataset.time,
     )
     return frame, model
+
+
+def dataset_for_analyst(slug: str) -> Dataset:
+    """The same bundled table, for an investigation. The agent works out the roles itself."""
+    if slug not in _CATALOG:
+        raise DatasetNotFound(slug)
+    frame, _ = _load(slug)
+    return Dataset(frame, _CATALOG[slug].time)
 
 
 def _check(dataset: _Dataset, request: WhatIfRequest) -> None:

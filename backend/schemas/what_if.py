@@ -89,3 +89,9 @@ class WhatIfResponse(BaseModel):
     season: WhatIfSeason | None
     series_outcome: str
     series: list[WhatIfPoint]
+
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=5, max_length=300)

@@ -1,8 +1,8 @@
 # Auditable agent loop
 
 A what-if simulator for tabular data, built on an auditable agent loop. The `/what-if`
-screen simulates one demo dataset (`agentic/simulation/`); the loop itself still only analyses past
-data, and SEC EDGAR is one adapter.
+screen uses `agentic/simulation/` (maths) and `analyst/` (the new agent; never imports `backend/`).
+The older loop, chat and SEC EDGAR code is due to be removed.
 Python/FastAPI/SQLAlchemy backend + worker, two MCP servers, Next.js frontend, Postgres.
 
 **The governing invariant: the LLM plans and interprets; deterministic code computes.
@@ -12,7 +12,7 @@ every run is reproducible from persisted structured state.
 `insufficient_evidence` and `rejected` are first-class outcomes. Never turn uncertainty into
 an error, a silent fallback, or a fabricated number.
 
-Active plan: `docs/decisions/2026-12-25-what-if-simulator.md` (audience, hosting and budget decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
+Active plan: `docs/decisions/2026-12-25-agent-core.md`, extending `docs/decisions/2026-12-25-what-if-simulator.md` (audience, hosting and budget decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
 
 ## Commands
 

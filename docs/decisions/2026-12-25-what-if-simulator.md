@@ -2,7 +2,8 @@
 
 Date: 2026-12-25 · Status: **accepted**
 
-This is the active plan. It replaces the sequencing in
+This is the active plan, with the agent and build order now in
+[`2026-12-25-agent-core.md`](./2026-12-25-agent-core.md) (replacing W4 and steps 3–7). It replaces the sequencing in
 [`2026-10-05-scaffold-vs-model.md`](./2026-10-05-scaffold-vs-model.md), and D3–D5 of
 [`2026-08-11-showcase-direction.md`](./2026-08-11-showcase-direction.md) once the work below
 reaches them. That file's audience, hosting and budget decisions (D1, D2, D6–D8) still hold.

@@ -925,6 +925,22 @@
         "title": "ArtifactRef",
         "type": "object"
       },
+      "AskRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskRequest",
+        "type": "object"
+      },
       "AuthBootstrapBody": {
         "properties": {
           "display_name": {
@@ -9557,6 +9573,52 @@
         "summary": "Get Run Trace Summary",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/v1/what-if/{dataset}/ask": {
+      "post": {
+        "description": "Investigate a question. Streams one JSON event per line, as each step finishes.",
+        "operationId": "ask_what_if_v1_what_if__dataset__ask_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask What If",
+        "tags": [
+          "what-if"
         ]
       }
     },
