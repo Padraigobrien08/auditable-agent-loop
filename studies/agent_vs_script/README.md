@@ -1,6 +1,9 @@
 # Study 1: does the agent beat a script?
 
-Status: **design frozen 2026-12-25**, before any shop from seed 1000 was generated.
+Status: **finished 2026-12-25**. The design was frozen first, in commit `0986c9c`.
+
+**Answer: no.** The agent was right on 44% of shops and the best script on 83%. The agent misled on 38%,
+the script on 1%. By the rule set beforehand, the app should not let the agent choose the experiments.
 
 **Question.** When a what-if has a hidden trap, does an agent that picks its experiments one at a time
 answer better than code that needs no language model?
@@ -30,6 +33,45 @@ recovers the truth.
 - **Right**: within 5 points of the true effect, or no claim where none can be made.
 - **Unhelpful**: says nothing false, but misses an answer the data could give.
 - **Misleading**: claims an effect that is not there, or whose size is off by more than 5 points.
+
+## Results, on 180 new shops
+
+| Right, % | agent | one choice | big model, checked | try everything | one big model | ads only |
+|---|---|---|---|---|---|---|
+| plain | 95 | 80 | 85 | 85 | 100 | 90 |
+| season | 55 | 90 | 95 | 95 | 100 | 0 |
+| price_cuts | 80 | 70 | 100 | 90 | 100 | 0 |
+| delay | 0 | 5 | 90 | 90 | 100 | 0 |
+| visits | 10 | 35 | 0 | 0 | 0 | 80 |
+| no_effect | 80 | 95 | 90 | 100 | 90 | 100 |
+| growth | 10 | 85 | 85 | 85 | 100 | 0 |
+| reverse | 10 | 100 | 100 | 100 | 0 | 0 |
+| inseparable | 60 | 100 | 100 | 80 | 100 | 0 |
+| **Average right** | **44** | 73 | **83** | 81 | 77 | 30 |
+| **Average misleading** | **38** | 6 | **1** | 2 | 12 | 62 |
+
+Compared with "big model, checked", in points, with 95% ranges:
+
+| | Right | Misleading |
+|---|---|---|
+| agent | −38.3 (−44.4 to −32.2) | +36.7 (+31.1 to +42.2) |
+| one choice | −9.4 (−13.9 to −5.0) | +4.4 (+1.1 to +7.8) |
+| try everything | −2.2 (−6.1 to +1.7) | +1.1 (−1.1 to +3.3) |
+
+All 360 model runs finished. They cost $2.51, plus $0.12 for practice. Everything is in
+`data/evaluation/agent_vs_script/study-1/`.
+
+**Where the agent went wrong.** Looked at after the result, so these are observations, not tests.
+
+- It stopped early: 2.3 models per shop on average, and never more than 4.
+- It rarely used what it had. It tried a delay in none of the 20 "delay" shops, a trend in 3 of the 20
+  "growth" shops, and the backwards check in 2 of the 20 "reverse" shops.
+- The prediction was half wrong. The agent lost on average as expected, but did not win on "visits"
+  (10%). `one_choice` did better there (35%), by leaving visits out of its model in 8 of 20 shops.
+
+**What this does not show.** The scripts and `one_choice` had the backwards check run for them, and the
+agent had to choose it. The agent was also told to start with the simplest model. A stronger model or
+other instructions could do better, which would need new shops to show.
 
 ## Scripts, on 270 practice shops
 
