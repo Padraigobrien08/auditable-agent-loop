@@ -19,6 +19,7 @@ COPY backend ./backend
 COPY edgar_project ./edgar_project
 COPY agentic ./agentic
 COPY src ./src
+COPY demo/datasets ./demo/datasets
 COPY config.py ./
 COPY alembic ./alembic
 COPY alembic.ini ./

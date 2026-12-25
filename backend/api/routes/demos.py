@@ -1,7 +1,7 @@
 """
 Public replay tier — recorded investigations, readable without an account.
 
-This is the **only unauthenticated read surface in the product**, so it is deliberately small
+This is the **only unauthenticated read of stored work in the product**, so it is deliberately small
 and deliberately read-only: list published demos, read one, and read the artifacts behind its
 evidence. There is no way to start work, spend budget, or reach an unpublished row from here.
 

@@ -6015,6 +6015,355 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WhatIfDriver": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "change": {
+            "title": "Change",
+            "type": "number"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/WhatIfEffect"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_change": {
+            "title": "Max Change",
+            "type": "number"
+          },
+          "min_change": {
+            "title": "Min Change",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "observed_max": {
+            "title": "Observed Max",
+            "type": "number"
+          },
+          "observed_min": {
+            "title": "Observed Min",
+            "type": "number"
+          },
+          "periods_outside_data": {
+            "title": "Periods Outside Data",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "change",
+          "min_change",
+          "max_change",
+          "before",
+          "after",
+          "observed_min",
+          "observed_max",
+          "periods_outside_data",
+          "effect"
+        ],
+        "title": "WhatIfDriver",
+        "type": "object"
+      },
+      "WhatIfEffect": {
+        "properties": {
+          "estimated_value": {
+            "title": "Estimated Value",
+            "type": "number"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "ignoring_season_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignoring Season Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the effect is the user's assumption.",
+            "title": "Low"
+          },
+          "reference_change": {
+            "title": "Reference Change",
+            "type": "number"
+          },
+          "source": {
+            "enum": [
+              "estimated",
+              "assumed"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "reference_change",
+          "value",
+          "low",
+          "high",
+          "estimated_value",
+          "ignoring_season_value"
+        ],
+        "title": "WhatIfEffect",
+        "type": "object"
+      },
+      "WhatIfIdentity": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rows_checked": {
+            "title": "Rows Checked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "rows_checked"
+        ],
+        "title": "WhatIfIdentity",
+        "type": "object"
+      },
+      "WhatIfOutcome": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "format": {
+            "enum": [
+              "currency",
+              "count"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "format",
+          "before",
+          "after",
+          "low",
+          "high"
+        ],
+        "title": "WhatIfOutcome",
+        "type": "object"
+      },
+      "WhatIfPoint": {
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "time",
+          "actual",
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "WhatIfPoint",
+        "type": "object"
+      },
+      "WhatIfRequest": {
+        "additionalProperties": false,
+        "description": "Changes are fractions: ``{\"price\": 0.1}`` raises every price by 10%.",
+        "properties": {
+          "assumptions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "The user's own effect for a driver, replacing the estimate: the fractional change in the outcome when the driver moves by its ``reference_change``.",
+            "maxProperties": 20,
+            "title": "Assumptions",
+            "type": "object"
+          },
+          "changes": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "maxProperties": 20,
+            "title": "Changes",
+            "type": "object"
+          }
+        },
+        "title": "WhatIfRequest",
+        "type": "object"
+      },
+      "WhatIfResponse": {
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfDriver"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/WhatIfIdentity"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "periods_replayed": {
+            "title": "Periods Replayed",
+            "type": "integer"
+          },
+          "range_level": {
+            "title": "Range Level",
+            "type": "number"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhatIfSeason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "series_outcome": {
+            "title": "Series Outcome",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "title",
+          "rows",
+          "periods_replayed",
+          "range_level",
+          "drivers",
+          "outcomes",
+          "identity",
+          "season",
+          "series_outcome",
+          "series"
+        ],
+        "title": "WhatIfResponse",
+        "type": "object"
+      },
+      "WhatIfSeason": {
+        "properties": {
+          "lift": {
+            "title": "Lift",
+            "type": "number"
+          },
+          "peak_month": {
+            "title": "Peak Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "peak_month",
+          "lift"
+        ],
+        "title": "WhatIfSeason",
+        "type": "object"
+      },
       "WorkerHealthResponse": {
         "description": "Queue snapshot + last finished job (from DB). Helps spot a running-but-stuck worker.",
         "properties": {
@@ -9208,6 +9557,59 @@
         "summary": "Get Run Trace Summary",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/v1/what-if/{dataset}/simulate": {
+      "post": {
+        "description": "Replay the dataset's latest periods with some drivers changed.",
+        "operationId": "simulate_what_if_v1_what_if__dataset__simulate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate What If",
+        "tags": [
+          "what-if"
         ]
       }
     },

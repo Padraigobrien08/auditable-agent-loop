@@ -16,7 +16,7 @@ Access is tiered by cost (see [`docs/decisions/2026-08-11-showcase-direction.md`
 
 A **what-if simulator for tabular data**. A user uploads a table or opens a demo dataset and asks what would happen if something changed. An agent loop tests several models of the data, challenges them, and returns a range with the assumptions behind it, which the user can edit and rerun. It also surfaces the main drivers and unusual changes without being asked. The plan is [`docs/decisions/2026-12-25-what-if-simulator.md`](docs/decisions/2026-12-25-what-if-simulator.md).
 
-**Built today:** the investigation loop over past data, with evidence links, a critic and typed stop reasons. **Not built yet:** simulating scenarios, editable assumptions, automatic insights and the Studies page.
+**Built today:** a first what-if screen (`/what-if`) over one demo dataset, with sliders, ranges and editable assumptions; and, separately, the investigation loop over past data. **Not built yet:** asking what-ifs in words, competing models, simulating uploaded data, automatic insights and the Studies page.
 
 The governing invariant: **the LLM plans and interprets; deterministic code computes.** No number in a trace is produced by a language model.
 

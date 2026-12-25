@@ -1,7 +1,8 @@
 # Auditable agent loop
 
-A what-if simulator for tabular data, built on an auditable agent loop. Scenario simulation is
-planned, not built; today the loop analyses past data, and SEC EDGAR is one adapter.
+A what-if simulator for tabular data, built on an auditable agent loop. The `/what-if`
+screen simulates one demo dataset (`agentic/simulation/`); the loop itself still only analyses past
+data, and SEC EDGAR is one adapter.
 Python/FastAPI/SQLAlchemy backend + worker, two MCP servers, Next.js frontend, Postgres.
 
 **The governing invariant: the LLM plans and interprets; deterministic code computes.
