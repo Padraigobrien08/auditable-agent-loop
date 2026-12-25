@@ -95,9 +95,9 @@ If a simpler version wins, we ship that and publish the result.
    44% of shops and the best script on 83%, so **the agent should not choose the experiments alone**.
    Redesigned in response: code always runs the standard checks, and the agent reads the question and
    then challenges the result. It can change the answer in one way, by arguing that a column is caused
-   by the change, and only if the data shows a link. Not yet tested with a real model:
-   [`studies/agent_on_top/`](../../studies/agent_on_top/README.md) is drafted to do that. Results so far
-   are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
+   by the change, and only if the data shows a link. Tested the same day in
+   [`studies/agent_on_top/`](../../studies/agent_on_top/README.md): it added nothing, because it almost
+   never used that move. What replaces it is not decided. All results are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.
 5. The lead agent, for open questions and automatic insights, and the second study.

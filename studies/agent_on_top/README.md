@@ -1,6 +1,10 @@
 # Study 2: does the agent add anything to the code?
 
-Status: **design frozen 2026-12-25**, before any shop from seed 1000 was generated.
+Status: **finished 2026-12-25**. The design was frozen first, in commit `d55596e`.
+
+**Answer: no.** The agent was right on 48% of shops, the same as code only. The ideal choice would have
+been right on 93%. The agent hardly ever used its one way of changing the answer, so by the rule set
+beforehand it should lose it.
 
 **Question.** Code now runs every standard check. The agent can change the answer in one way: by
 arguing that a column is *caused by* the change, and so should be left out. Does that help?
@@ -26,6 +30,37 @@ apart. (The terms to look up: *mediator* and *confounder*.)
 
 Every shop also has `emails_sent`, which matters to nothing. Grades are the same as in
 [study 1](../agent_vs_script/README.md#grades).
+
+## Results, on 160 new shops
+
+| Right, % | agent | agent, names hidden | code only | leave out everything | ideal |
+|---|---|---|---|---|---|
+| web_visits | 0 | 0 | 0 | 75 | 95 |
+| brand_searches | 0 | 0 | 0 | 65 | 85 |
+| phone_enquiries | 0 | 0 | 0 | 65 | 85 |
+| competitor_price | 100 | 90 | 100 | 0 | 100 |
+| temperature | 100 | 100 | 100 | 0 | 100 |
+| tourists_no_effect | 95 | 90 | 95 | 0 | 95 |
+| both | 0 | 0 | 0 | 0 | 90 |
+| neither | 85 | 90 | 90 | 70 | 90 |
+| **Average right** | **48** | 46 | **48** | 34 | **93** |
+| **Average misleading** | **4** | 4 | **4** | 38 | **4** |
+
+"Names hidden" is on 10 shops of each kind, the others on 20.
+
+| Difference in points | Right | Misleading |
+|---|---|---|
+| agent minus code only | −0.6 (−1.9 to 0.0) | 0.0 (0.0 to 0.0) |
+| agent minus names hidden, same shops | 0.0 (−3.8 to +3.8) | −1.2 (−3.8 to 0.0) |
+| ideal minus agent | +45.0 (+41.2 to +48.7) | +0.6 (−3.1 to +4.4) |
+
+- **Rule 1**: the agent does not keep its say.
+- **Rule 2**: not shown that names matter. The agent hardly acted on any name, so this was not really
+  tested.
+
+It tried to leave a column out in 7 of 160 runs, and in the 80 shops that needed it, asked for the right
+column once. Code refused that one because the link was not clear enough. What it wrote in its doubts is
+in [F13](../FINDINGS.md). All 240 runs finished and cost $1.14.
 
 ## What is at stake, on 240 practice shops
 

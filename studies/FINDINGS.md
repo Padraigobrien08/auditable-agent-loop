@@ -20,7 +20,10 @@ All shops are generated, with a known true answer. The model is `gpt-5.4-mini` t
 3. The agent lost badly. (F5, F6)
 4. One result hinted at what a model is good for: knowing what a column means. (F7)
 5. So the work was split. Code always runs the checks, and the agent challenges the result. (F8, F9)
-6. Study 2 will ask whether that agent adds anything. Not run yet. (F10)
+6. Study 2 asked whether that agent adds anything. It does not, because it almost never uses the one
+   move that could change the answer. (F10, F11, F12)
+7. In both studies the agent skipped what was left optional. The next version should be asked directly
+   about each column. Not built. (F6, F11, F13)
 
 ## Findings
 
@@ -110,15 +113,53 @@ out everything 36% and 38%, and the ideal 89% and 5%. An agent with bad judgemen
 real harm here.
 - **Source**: `data/evaluation/agent_on_top/practice-policies.jsonl`
 - **Repeat**: `python3 -m studies.agent_on_top.run_policies`
-- **Status**: the agent has not been run.
+- **Status**: the agent has not been run. *(It has since: F11.)*
+
+### F11. Offered one way to improve the answer, the agent did not use it
+*Tested, 2026-12-25. The main result of study 2.* The agent was right on 48% of 160 shops and code only
+on 48%: −0.6 points (95% range −1.9 to 0.0). Both misled on 4%. The ideal choice was right on 93%, 45
+points more than the agent (+41.2 to +48.7). By the rule fixed beforehand, the agent loses its say in the
+answer.
+- **What it did**: it tried `leave_out` in 7 of 160 runs. In the 80 shops where a column should be left
+  out, it asked for the right one once, and code refused.
+- **Source**: `data/evaluation/agent_on_top/study-2/`, 240 model runs, none failed, $1.14 plus $0.08 of
+  practice. Design frozen in `d55596e`.
+- **Repeat the analysis**: `python3 -m studies.agent_on_top.analyse data/evaluation/agent_on_top/study-2`
+- **Do not claim**: that the model cannot judge columns. It rarely tried, so this says little about how
+  good its judgement is. One small model, one prompt.
+
+### F12. Whether names matter is still open
+*Tested, but the test had nothing to work with, 2026-12-25.* With names hidden the agent was right as
+often as with names shown: 0.0 points (−3.8 to +3.8), on 80 shops run both ways. An agent that never acts
+on a name cannot show an advantage from it.
+- **Source**: as F11.
+- **Do not claim**: that names do not matter.
+
+### F13. It sometimes said the right thing and did not act on it
+*Observed after the result, 2026-12-25. Rough.* In 16 of the 80 shops where ads cause a column, the
+agent's doubts said so, for example "Phone enquiries may be partly caused by ad spend, so controlling for
+them could hide some of the ad effect." It said the same of a column ads do not cause in 6 of 80. With
+names hidden the two were alike: 5 of 40 and 6 of 40.
+- **Source**: `data/evaluation/supporting/said-but-not-done.json`, with example quotes.
+- **Repeat**: `python3 -m studies.supporting.said_but_not_done data/evaluation/agent_on_top/study-2`
+- **Do not claim**: a rate, or that it knew. It is a keyword count written after reading some of the
+  doubts, some matches are loose, and most doubts are hedged with "may".
+
+### F14. "No clear sign of an effect" can itself mislead
+*Observed, 2026-12-25.* When a column that ads cause is allowed for, the page says "There's no clear sign
+that doubling ad spend would change units sold", although ads work. The grading calls this unhelpful, not
+misleading, but a reader could take it as "ads do nothing". This happened in 74 of the 80 shops of that
+sort with code only.
+- **Source**: `study-2/policies.jsonl`, `code_only` rows.
+- **To fix**: say what the answer allows for, and that it changes if ads cause one of those columns.
 
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
 |---|---|---|
 | 1 | Claude: the agent wins on "visits" and loses on average | Half right: it lost on average, and did not win on "visits" |
-| 2 | Claude, before any practice: the agent beats code only, and loses most of that advantage when names are hidden | not run |
-| 2 | Claude, after 16 practice runs: the agent does little better than code only | not run |
+| 2 | Claude, before any practice: the agent beats code only, and loses most of that advantage when names are hidden | Wrong on the first half, so the second could not be seen |
+| 2 | Claude, after 16 practice runs: the agent does little better than code only | Right |
 | 2 | Padraig: none recorded before the run | |
 
 ## Cost so far
@@ -128,12 +169,15 @@ real harm here.
 | First ten runs | 10 | $0.10 |
 | Study 1, practice | 18 | $0.12 |
 | Study 1 | 360 | $2.51 |
-| **Total** | **388** | **$2.74** (from unrounded figures) |
+| Study 2, practice | 16 | $0.08 |
+| Study 2 | 240 | $1.14 |
+| **Total** | **644** | **$3.95** (from unrounded figures) |
 
 ## For the write-up
 
 - **Figures worth drawing**: right and misleading for each method in study 1, by trap (F4, F5); two
   columns that look the same in the data but need opposite treatment (study 2).
+- **Study 2 in one picture**: code only 48%, agent 48%, ideal 93% (F11).
 - **Before and after**: the page replaying run 10, next to the same question with code running the
   checks.
 - **The commit hashes above are part of the evidence** that the design came first. Merge these branches
