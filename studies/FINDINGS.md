@@ -127,7 +127,7 @@ real harm here.
 | First ten runs | 10 | $0.10 |
 | Study 1, practice | 18 | $0.12 |
 | Study 1 | 360 | $2.51 |
-| **Total** | **388** | **$2.73** |
+| **Total** | **388** | **$2.74** (from unrounded figures) |
 
 ## For the write-up
 
