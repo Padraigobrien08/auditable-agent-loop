@@ -102,8 +102,9 @@ If a simpler version wins, we ship that and publish the result.
    by the change, and only if the data shows a link. Tested the same day in
    [`studies/agent_on_top/`](../../studies/agent_on_top/README.md): it added nothing, because it almost
    never used that move. The judgement is now a required
-   question that a person can correct. [`studies/ask_directly/`](../../studies/ask_directly/README.md) is
-   drafted to test that. All results are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
+   question that a person can correct. Tested on 2026-12-26 in
+   [`studies/ask_directly/`](../../studies/ask_directly/README.md): right on 76% of shops, against 49% for
+   code only, so this design stays. All results are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.
 5. The lead agent, for open questions and automatic insights, and the second study.

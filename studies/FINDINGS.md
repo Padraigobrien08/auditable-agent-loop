@@ -23,7 +23,8 @@ All shops are generated, with a known true answer. The model is `gpt-5.4-mini` t
 6. Study 2 asked whether that agent adds anything. It does not, because it almost never uses the one
    move that could change the answer. (F10, F11, F12)
 7. In both studies the agent skipped what was left optional. The new version is asked directly about
-   each column, and a person can overrule it. Study 3 will test that. Not run yet. (F6, F11, F13, F15)
+   each column, and a person can overrule it. (F6, F11, F13, F15)
+8. Asked directly, the same model helped a great deal, and it was using what the names mean. (F17, F18)
 
 ## Findings
 
@@ -172,6 +173,42 @@ call.
 - **Source**: `answer_with` in `analyst/checks.py`, and its tests in `tests/analyst/test_investigator.py`.
 - **Do not claim**: that people understand the question or correct it well. Nobody has tried it.
 
+### F17. Asked directly, the agent helped
+*Tested, 2026-12-26. The main result of study 3.* The agent was right on 76% of 160 new shops and code
+only on 49%: +27.5 points (95% range +21.9 to +33.1). It misled on 8% and code only on 4%: +3.8 points
+(0.0 to +8.1). Judging every column correctly would have been right on 90%. By the rule fixed beforehand,
+the agent's judgement stays as the starting answer.
+- **Source**: `data/evaluation/ask_directly/study-3/`, 240 model runs, none failed, $1.84 plus $0.12 of
+  practice. Design frozen in `9e9fa18`.
+- **Repeat the analysis**: `python3 -m studies.agent_on_top.analyse data/evaluation/ask_directly/study-3`
+- **Do not claim**: that it is safe. The rule allowed up to 5 points more misleading answers. The result
+  was 3.8, and the range reaches 8.1, so the true figure could be over the limit. Do not claim a rate for
+  real data either: half the shops contain a column that ads cause, which was our choice.
+
+### F18. It was using what the names mean
+*Tested, 2026-12-26.* On 80 shops run both ways, the agent was right 36.2 points more often with the
+column names than with names like `metric_a` (+26.2 to +46.2). Nothing else differed. With names it said
+that ads cause 64 of the 80 columns they do cause, and 1 of the 80 they do not. Without names it said so of
+10 of 40 and 10 of 40, so it could not tell them apart, and mostly said that it could not (58 of 80).
+- **Source**: as F17; `python3 -m studies.ask_directly.judgements data/evaluation/ask_directly/study-3`
+- **Do not claim**: that it would cope with unclear real names such as `sess_cnt_v2`.
+
+### F19. How the question is put seems to matter more than having the tool
+*Observed across studies 2 and 3, 2026-12-26.* The same model on the same kinds of shop matched code only
+when it could choose to leave a column out (−0.6 points), and beat it by 27.5 when it had to judge each
+one.
+- **Source**: F11 and F17.
+- **Do not claim**: a tested comparison. The studies used different shops, and the prompt, the link test
+  and the checks changed along with the question. A direct test would run both versions on the same shops.
+
+### F20. Where it still goes wrong
+*Observed after the result, 2026-12-26.* In 114 shops it left out exactly the right
+columns, and 104 of those answers were right. In the other 46, 18 were. Its weak spots: it said ads cause the price in 15 of 82
+cases, and emails in 15 of 37, neither of which is so in these shops. It could not tell for phone
+enquiries in 8 of 20.
+- **Source**: as F18.
+- **Lead to follow**: a person can correct exactly these on the page. Whether they do is untested.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -180,7 +217,7 @@ call.
 | 2 | Claude, before any practice: the agent beats code only, and loses most of that advantage when names are hidden | Wrong on the first half, so the second could not be seen |
 | 2 | Claude, after 16 practice runs: the agent does little better than code only | Right |
 | 2 | Padraig: none recorded before the run | |
-| 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | not run |
+| 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | First half right (+27.5). Second half mostly wrong: it said it could not tell for 58 of 80 columns |
 | 3 | Padraig: none recorded before the run | |
 
 ## Cost so far
@@ -192,15 +229,18 @@ call.
 | Study 1 | 360 | $2.51 |
 | Study 2, practice | 16 | $0.08 |
 | Study 2 | 240 | $1.14 |
-| **Total** | **644** | **$3.95** (from unrounded figures) |
+| Study 3, practice | 16 | $0.12 |
+| Study 3 | 240 | $1.84 |
+| **Total** | **900** | **$5.91** (from unrounded figures) |
 
 ## For the write-up
 
 - **Figures worth drawing**: right and misleading for each method in study 1, by trap (F4, F5); two
   columns that look the same in the data but need opposite treatment (study 2).
-- **Study 2 in one picture**: code only 48%, agent 48%, ideal 93% (F11).
-- **The main lesson to consider**: in both studies the agent skipped what was optional. Whether asking
-  directly fixes that depends on study 3.
+- **Studies 2 and 3 in one picture**: agent against code only. Optional: 48% and 48%. Asked directly: 76%
+  and 49%. Names hidden: no better than code only. Label them as separate studies (F11, F17, F18).
+- **The main lesson to consider**: in both studies the agent skipped what was optional. Asked
+  directly, it did well (F19, with its caution).
 - **Before and after**: the page replaying run 10, next to the same question with code running the
   checks.
 - **The commit hashes above are part of the evidence** that the design came first. Merge these branches
