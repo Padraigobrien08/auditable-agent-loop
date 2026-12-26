@@ -1,6 +1,6 @@
 """
-What-if simulation and investigation over bundled demo data. Unauthenticated: it reads no stored
-work. ``simulate`` and ``revise`` are arithmetic only. ``ask`` calls a model, so it is off by default and capped.
+What-if questions over bundled demo data. Unauthenticated: it reads no stored work. ``revise`` is
+arithmetic only. ``ask`` calls a model, so it is off by default and capped.
 """
 
 from __future__ import annotations
@@ -12,26 +12,15 @@ from fastapi.responses import StreamingResponse
 
 from analyst import Finding
 from backend.config.settings import get_settings
-from backend.schemas.what_if import AskRequest, ReviseRequest, WhatIfRequest, WhatIfResponse
+from backend.schemas.what_if import AskRequest, ReviseRequest
 from backend.services.analyst_service import DailyLimitReached, LiveRunsUnavailable, revise, start_investigation
-from backend.services.what_if_service import DatasetNotFound, InvalidScenario, simulate
+from backend.services.what_if_service import DatasetNotFound, InvalidScenario
 
 router = APIRouter(prefix="/what-if", tags=["what-if"])
 
 
 def _not_found(dataset: str) -> HTTPException:
     return HTTPException(status_code=404, detail=f"No dataset named {dataset!r}")
-
-
-@router.post("/{dataset}/simulate", response_model=WhatIfResponse)
-def simulate_what_if(dataset: str, body: WhatIfRequest) -> WhatIfResponse:
-    """Replay the dataset's latest periods with some drivers changed."""
-    try:
-        return simulate(dataset, body)
-    except DatasetNotFound as exc:
-        raise _not_found(dataset) from exc
-    except InvalidScenario as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/{dataset}/revise", response_model=Finding)

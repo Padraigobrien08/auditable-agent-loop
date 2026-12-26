@@ -110,6 +110,10 @@ Each step is reviewed before the next starts.
 2. **First working screen.** `/what-if` opens the shop data, with sliders, a range, a weekly chart
    and editable assumptions. One model, fitted with the time of year held fixed.
    *Built 2026-12-25:* `agentic/simulation/`, `POST /v1/what-if/{dataset}/simulate`.
+   *Removed 2026-12-26:* the sliders, their chart and that endpoint. They used a second model that could
+   disagree with the agent's, and ignored a person's corrections. People type a question instead. The demo
+   shop is now `demo/datasets/shop_ads.csv`, from study 2's generator (`both`, seed 4). It was picked because
+   it shows the judgement mattering, so it is an illustration, not evidence.
 3. **Ask in words.** The agent turns "what if we raise prices 10%?" into a scenario.
 4. **The loop.** Several competing models, a range that reflects their disagreement, and a critic
    checking for confounding and for values outside the data. The trace shows its work.

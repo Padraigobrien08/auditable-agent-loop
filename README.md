@@ -120,7 +120,7 @@ from the runs they described.
 | [`edgar-margin-vs-growth`](frontend/src/lib/demo-static/edgar-margin-vs-growth.json) | **refuted** — the run disproved its own claims | `insufficient_evidence` | 7 | 7 | 10 | 10 | $0.0112 | live |
 
 6 runs, $0.0519 of model spend, 107 of 107 evidence records linked to the experiment that produced them.
-1,938 backend tests · 251 frontend tests.
+1,929 backend tests · 246 frontend tests.
 
 <!-- END GENERATED: published-runs -->
 
@@ -541,7 +541,7 @@ itself.
 [artifact delivery](docs/artifact-delivery.md) · [extending](docs/extending.md)
 
 **Direction:** this is becoming a what-if simulator for tabular data. A first
-screen at `/what-if` simulates one demo dataset; the rest of this file predates it. The plan is
+screen at `/what-if` answers questions about one demo shop; the rest of this file predates it. The plan is
 [docs/decisions/2026-12-25-what-if-simulator.md](docs/decisions/2026-12-25-what-if-simulator.md).
 
 ## Contributing · Security · License
