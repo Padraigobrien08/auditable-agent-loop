@@ -1,6 +1,7 @@
 # Auditable agent loop
 
-Auditable agentic analysis over tabular data, with SEC EDGAR as the flagship dataset.
+A what-if simulator for tabular data, built on an auditable agent loop. Scenario simulation is
+planned, not built; today the loop analyses past data, and SEC EDGAR is one adapter.
 Python/FastAPI/SQLAlchemy backend + worker, two MCP servers, Next.js frontend, Postgres.
 
 **The governing invariant: the LLM plans and interprets; deterministic code computes.
@@ -10,7 +11,7 @@ every run is reproducible from persisted structured state.
 `insufficient_evidence` and `rejected` are first-class outcomes. Never turn uncertainty into
 an error, a silent fallback, or a fabricated number.
 
-Active plan: `docs/decisions/2026-10-05-scaffold-vs-model.md` (hosting decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
+Active plan: `docs/decisions/2026-12-25-what-if-simulator.md` (audience, hosting and budget decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
 
 ## Commands
 

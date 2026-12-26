@@ -4,8 +4,8 @@ Date: 2026-08-11 · Status: **accepted**
 
 Supersedes the sequencing in `.planning/ROADMAP.md` and `.planning/AGENT-PLATFORM-ROADMAP.md`
 (local-only since 2026-10-05; they remain in git history). Its own sequencing is in turn
-superseded by [`2026-10-05-scaffold-vs-model.md`](./2026-10-05-scaffold-vs-model.md); the
-decisions below still hold.
+superseded by [`2026-12-25-what-if-simulator.md`](./2026-12-25-what-if-simulator.md), which also
+replaces D3–D5 as its steps land. The other decisions below still hold.
 
 ---
 
