@@ -15,7 +15,8 @@ from studies.agent_on_top.policies import POLICIES
 from studies.agent_on_top.shops import KINDS, build, hidden_names
 from studies.agent_vs_script.analyse import load
 from studies.agent_vs_script.score import grade
-from tests.analyst.scripted import FINISH, SCOPE
+from studies.ask_directly.judgements import tally
+from tests.analyst.scripted import FINISH, SCOPE, judge
 
 SEEDS = range(12)
 
@@ -57,7 +58,10 @@ def test_the_runner_shows_and_hides_names(tmp_path):
     def model(messages, tools):
         text = json.dumps(messages)
         seen["metric_a" in text] = text
-        return ModelTurn(tool_calls=[[SCOPE], [FINISH]][sum(m["role"] == "assistant" for m in messages)])
+        name = tools[0]["function"]["name"]
+        if name == "judge":
+            return ModelTurn(tool_calls=[judge(tools, {})])
+        return ModelTurn(tool_calls=[SCOPE if name == "scope" else FINISH])
 
     assert run_models.run_all(model, 0, 2, 1, tmp_path, 5, "fake") == 0
     rows = load(tmp_path)
@@ -95,3 +99,21 @@ def test_the_analyst_is_not_told_these_column_names():
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
                 assert "studies" not in (node.module or "")
+
+
+def test_judgements_are_counted_by_what_the_column_really_is(tmp_path):
+    def model(messages, tools):
+        name = tools[0]["function"]["name"]
+        if name == "judge":
+            return ModelTurn(tool_calls=[judge(tools, {"web_visits": "caused_by_change", "metric_c": "cannot_tell"})])
+        return ModelTurn(tool_calls=[SCOPE if name == "scope" else FINISH])
+
+    run_models.run_all(model, 0, 1, 1, tmp_path, 5, "fake")
+    counts = {}
+    for who in (run_models.NAMED, run_models.HIDDEN):
+        rows = [json.loads(line) for line in (tmp_path / f"model-{who}.jsonl").open(encoding="utf-8")]
+        counts[who] = tally(rows, hidden=who == run_models.HIDDEN)
+    assert counts[run_models.NAMED]["ads cause it"]["caused_by_change"] == 2
+    assert set(counts[run_models.NAMED]["separate cause"]) == {"separate_cause"}
+    # In "both", web visits are shown as metric_c when names are hidden.
+    assert counts[run_models.HIDDEN]["ads cause it"]["cannot_tell"] == 1

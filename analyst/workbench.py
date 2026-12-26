@@ -345,33 +345,27 @@ class Workbench:
         ratio = outcome_ratio(self._fit(self._data.explored, settings), changes)
         return {"percent": _pct(ratio.value), "likely": [_pct(ratio.low), _pct(ratio.high)]}
 
-    def leave_out(self, name: str, column: str, changes: dict[str, float]) -> tuple[str, Result]:
+    def linked(self, columns: list[str], changes: dict[str, float], delays: list[int]) -> Result:
         """
-        Refit without a column said to be a result of the change. Returns the new model's name.
+        Which columns move with the change. The data cannot show which of the two causes the other.
 
-        The data cannot show which of two linked columns causes the other, so that part rests on the
-        reason given. It can show there is no link at all, and then the claim is refused.
+        Uses the 80% range: missing a link means a question that is never asked, while a false one
+        only means asking about a column that hardly matters.
         """
-        settings = self._models[name].settings
-        if column in changes:
-            raise ToolError(f"{column!r} is what the question changes.")
-        if column not in settings["drivers"]:
-            raise ToolError(f"{name} does not allow for {column!r}.")
-        rest = [d for d in settings["drivers"] if d != column]
-        link = self._fit(self._data.explored, {**settings, "outcome": column, "drivers": rest})
-        strict = outcome_ratio(link, changes, level=_CLEAR_LEVEL)
-        moved = _pct(outcome_ratio(link, changes).value)
-        if strict.low <= 1 <= strict.high:
-            raise ToolError(f"The data shows no clear link from the change to {column!r}, so it stays in.")
-        delays = {d: n for d, n in settings["delays"].items() if d != column}
-        fitted = self.fit(settings["outcome"], rest, settings["season"], settings["trend"], delays)
-        new = fitted.data["model"]
-        before = self._estimate(settings, changes)
-        after = self._estimate(self._models[new].settings, changes)
-        return new, Result(
-            f"{_label(column).capitalize()} moves {signed(moved)} with the change. Without it, the answer "
-            f"goes from {signed(before['percent'])} to {signed(after['percent'])}",
-            {"model": new, "left_out": column, "column_moves_percent": moved, "before": before, "after": after},
+        found = {}
+        for column in columns:
+            model = self._fit(
+                self._data.explored,
+                {"outcome": column, "drivers": list(changes), "season": True, "trend": True,
+                 "delays": {d: delays for d in changes}},
+            )
+            ratio = outcome_ratio(model, changes)
+            if not ratio.low <= 1 <= ratio.high:
+                found[column] = {"moves_percent": _pct(ratio.value), "likely": [_pct(ratio.low), _pct(ratio.high)]}
+        names = [_label(c) for c in found]
+        return Result(
+            f"Moves with the change: {', '.join(names)}" if names else "No other column moves with the change",
+            {"columns": found},
         )
 
     def test_unseen(self, name: str) -> Result:

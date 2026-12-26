@@ -9,6 +9,16 @@ export type OutcomeRange = {
   basis: "estimated" | "exact";
 };
 
+export type Verdict = "caused_by_change" | "separate_cause" | "cannot_tell";
+
+export type Assumption = {
+  column: string;
+  verdict: Verdict;
+  reason: string | null;
+  /** The headline if this one judgement were the other way round. */
+  if_switched: string;
+};
+
 export type Finding = {
   status: "answered" | "declined";
   headline: string;
@@ -16,8 +26,9 @@ export type Finding = {
   changes: Record<string, number>;
   doubts: string[];
   would_settle_it: string | null;
-  /** Columns the agent argued are results of the change, with its reasons. */
-  left_out?: Record<string, string>;
+  /** The two below are missing in older recordings. */
+  assumptions?: Assumption[];
+  outcome?: string | null;
   models_tried: number;
   models_kept: number;
 };

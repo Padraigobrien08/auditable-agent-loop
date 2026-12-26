@@ -9,9 +9,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from analyst import Dataset
 from backend.api.routes import what_if
 from backend.config.settings import Settings
 from backend.services import analyst_service
+from studies.agent_vs_script.worlds import build
 from tests.analyst.scripted import GOOD_RUN, QUESTION, Scripted
 
 URL = "/what-if/shop-sales/ask"
@@ -84,3 +86,21 @@ def test_openai_replies_become_turns_with_a_cost(monkeypatch):
     assert turn.tool_calls[0].name == "look"
     assert turn.cost_usd == pytest.approx(0.75 + 0.45)
     assert sent["tool_choice"] == "required"
+
+
+def test_a_correction_is_answered_without_a_model_or_live_runs(client, monkeypatch):
+    def none(settings):
+        raise AssertionError("no model")
+
+    monkeypatch.setattr(analyst_service, "openai_model", none)
+    data = Dataset(build("visits", 0).frame, "week")
+    monkeypatch.setattr(analyst_service, "dataset_for_analyst", lambda slug: data)
+    app = client()
+    body = {"outcome": "units_sold", "changes": {"ad_spend": 1.0}}
+    url = "/what-if/shop-sales/revise"
+    kept = app.post(url, json=body).json()
+    left_out = app.post(url, json={**body, "verdicts": {"store_visits": "caused_by_change"}}).json()
+    assert "no clear sign" in kept["headline"] and "raise units sold" in left_out["headline"]
+    for bad in ({"verdicts": {"nope": "cannot_tell"}}, {"verdicts": {"store_visits": "x"}},
+                {"changes": {}}, {"changes": {"ad_spend": -1}}, {"outcome": "nope"}):
+        assert app.post(url, json={**body, **bad}).status_code == 422

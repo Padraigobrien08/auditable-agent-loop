@@ -112,6 +112,9 @@ to do little better than code only. The agent and the design were left as they w
 
 ## Run it
 
+The analyst was changed because of this study, so these commands now test the new one. To repeat the
+study as it was run, check out `d55596e`.
+
     python3 -m studies.agent_on_top.run_policies --first-seed 1000 --seeds 20 --out <folder>/policies.jsonl
     python3 -m studies.agent_on_top.run_models --first-seed 1000 --seeds 20 --hidden-seeds 10 \
         --out <folder> --limit-usd 3.9 --env-file <file>

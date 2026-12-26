@@ -1,6 +1,6 @@
 """
 What-if simulation and investigation over bundled demo data. Unauthenticated: it reads no stored
-work. ``simulate`` is arithmetic only. ``ask`` calls a model, so it is off by default and capped.
+work. ``simulate`` and ``revise`` are arithmetic only. ``ask`` calls a model, so it is off by default and capped.
 """
 
 from __future__ import annotations
@@ -10,9 +10,10 @@ from collections.abc import Iterator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
+from analyst import Finding
 from backend.config.settings import get_settings
-from backend.schemas.what_if import AskRequest, WhatIfRequest, WhatIfResponse
-from backend.services.analyst_service import DailyLimitReached, LiveRunsUnavailable, start_investigation
+from backend.schemas.what_if import AskRequest, ReviseRequest, WhatIfRequest, WhatIfResponse
+from backend.services.analyst_service import DailyLimitReached, LiveRunsUnavailable, revise, start_investigation
 from backend.services.what_if_service import DatasetNotFound, InvalidScenario, simulate
 
 router = APIRouter(prefix="/what-if", tags=["what-if"])
@@ -27,6 +28,17 @@ def simulate_what_if(dataset: str, body: WhatIfRequest) -> WhatIfResponse:
     """Replay the dataset's latest periods with some drivers changed."""
     try:
         return simulate(dataset, body)
+    except DatasetNotFound as exc:
+        raise _not_found(dataset) from exc
+    except InvalidScenario as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/{dataset}/revise", response_model=Finding)
+def revise_what_if(dataset: str, body: ReviseRequest) -> Finding:
+    """Answer again after a person corrects what the answer assumed. No model is called."""
+    try:
+        return revise(dataset, body)
     except DatasetNotFound as exc:
         raise _not_found(dataset) from exc
     except InvalidScenario as exc:

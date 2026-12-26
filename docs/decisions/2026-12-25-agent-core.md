@@ -23,18 +23,22 @@ for a script, mostly because it stopped early and skipped tests. The work is now
 2. **Code runs the standard checks**, every time: the simple view; a main model that allows for every
    column, the season, a trend and delays; whether the effect runs backwards; and how the answer moves
    when each thing is left out.
-3. **The model challenges the result**, one step at a time, with the tools below.
-4. **Code finishes**: one test on unseen weeks, then the what-if.
+3. **The model judges every column that moves with the change**: does the change cause it, or would it
+   have happened anyway? It must answer for each. Code leaves out the ones it causes.
+4. **The model looks for reasons the answer is wrong**, with the tools below.
+5. **Code finishes**: one test on unseen weeks, then the what-if.
 
 | Tool | What it does |
 |---|---|
-| `leave_out` | take out a column because the change itself causes it. Refused without a link in the data |
 | `fit` | try another model |
 | `challenge` | test whether an effect is chance, or runs backwards |
 | `finish` | give the doubts, and what data would settle it |
 
-Only `leave_out` can change the answer, and the page then says that the answer rests on the agent's
-judgement. The data cannot show which of two linked columns causes the other.
+Only the judgements in step 3 can change the answer. The data cannot settle them, so the page lists each
+one with the answer it would give the other way round, and a person can overrule it without a model call.
+
+*Changed 2026-12-26.* Leaving a column out was first an optional tool. In
+[the second study](../../studies/agent_on_top/README.md) the model almost never used it.
 
 Code does all the arithmetic. The model describes a model to fit; it never writes code or numbers.
 
@@ -97,7 +101,9 @@ If a simpler version wins, we ship that and publish the result.
    then challenges the result. It can change the answer in one way, by arguing that a column is caused
    by the change, and only if the data shows a link. Tested the same day in
    [`studies/agent_on_top/`](../../studies/agent_on_top/README.md): it added nothing, because it almost
-   never used that move. What replaces it is not decided. All results are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
+   never used that move. The judgement is now a required
+   question that a person can correct. [`studies/ask_directly/`](../../studies/ask_directly/README.md) is
+   drafted to test that. All results are in [`studies/FINDINGS.md`](../../studies/FINDINGS.md).
 3. Any what-if on the shop data, asked in words. The answer leads the page.
 4. CSV upload.
 5. The lead agent, for open questions and automatic insights, and the second study.

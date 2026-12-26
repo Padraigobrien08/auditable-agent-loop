@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from analyst.events import Verdict
 
 ValueFormat = Literal["currency", "count"]
 
@@ -89,6 +91,18 @@ class WhatIfResponse(BaseModel):
     season: WhatIfSeason | None
     series_outcome: str
     series: list[WhatIfPoint]
+
+
+class ReviseRequest(BaseModel):
+    """A person's corrections to the judgements an answer rests on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: str = Field(max_length=100)
+    changes: dict[str, Annotated[float, Field(gt=-1, le=10)]] = Field(
+        min_length=1, max_length=5, description="Fractional change by column: 1.0 doubles it."
+    )
+    verdicts: dict[str, Verdict] = Field(default={}, max_length=20)
 
 
 class AskRequest(BaseModel):

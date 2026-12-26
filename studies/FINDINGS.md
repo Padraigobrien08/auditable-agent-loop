@@ -22,8 +22,8 @@ All shops are generated, with a known true answer. The model is `gpt-5.4-mini` t
 5. So the work was split. Code always runs the checks, and the agent challenges the result. (F8, F9)
 6. Study 2 asked whether that agent adds anything. It does not, because it almost never uses the one
    move that could change the answer. (F10, F11, F12)
-7. In both studies the agent skipped what was left optional. The next version should be asked directly
-   about each column. Not built. (F6, F11, F13)
+7. In both studies the agent skipped what was left optional. The new version is asked directly about
+   each column, and a person can overrule it. Study 3 will test that. Not run yet. (F6, F11, F13, F15)
 
 ## Findings
 
@@ -153,6 +153,25 @@ sort with code only.
 - **Source**: `study-2/policies.jsonl`, `code_only` rows.
 - **To fix**: say what the answer allows for, and that it changes if ads cause one of those columns.
 
+### F15. Code can find the right questions to ask
+*Measured, 2026-12-26.* On 240 practice shops, code asked about 118 of the 120 columns that ads cause and
+all 120 separate causes. It also asked about price in 117 of 240 shops and an unrelated column in 46.
+If every question is answered correctly, 89% of answers are right and 5% misleading. Saying "ads cause
+it" every time gives 27% and 36%.
+- **Source**: `data/evaluation/supporting/what-gets-asked.json`;
+  `data/evaluation/agent_on_top/practice-policies-v6.jsonl`
+- **Repeat**: `python3 -m studies.supporting.what_gets_asked`; `python3 -m studies.agent_on_top.run_policies`
+- **Changed**: the judgement is now a required question, not an optional tool.
+- **Do not claim**: that the agent answers well. No real model has been asked.
+
+### F16. Showing the other answer removes the misleading "no clear sign"
+*Built, not measured, 2026-12-26.* This answers F14. The page now lists each judgement the answer rests
+on, with the answer it would give the other way round, and a person can switch it. In a rehearsal,
+switching web visits took the answer from "about 10%" to "no clear sign" in 0.8 seconds, with no model
+call.
+- **Source**: `answer_with` in `analyst/checks.py`, and its tests in `tests/analyst/test_investigator.py`.
+- **Do not claim**: that people understand the question or correct it well. Nobody has tried it.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -161,6 +180,8 @@ sort with code only.
 | 2 | Claude, before any practice: the agent beats code only, and loses most of that advantage when names are hidden | Wrong on the first half, so the second could not be seen |
 | 2 | Claude, after 16 practice runs: the agent does little better than code only | Right |
 | 2 | Padraig: none recorded before the run | |
+| 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | not run |
+| 3 | Padraig: | |
 
 ## Cost so far
 
@@ -178,6 +199,8 @@ sort with code only.
 - **Figures worth drawing**: right and misleading for each method in study 1, by trap (F4, F5); two
   columns that look the same in the data but need opposite treatment (study 2).
 - **Study 2 in one picture**: code only 48%, agent 48%, ideal 93% (F11).
+- **The main lesson to consider**: in both studies the agent skipped what was optional. Whether asking
+  directly fixes that depends on study 3.
 - **Before and after**: the page replaying run 10, next to the same question with code running the
   checks.
 - **The commit hashes above are part of the evidence** that the design came first. Merge these branches

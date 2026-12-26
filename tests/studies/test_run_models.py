@@ -12,17 +12,16 @@ from analyst.investigator import ModelUnavailable
 from studies.agent_vs_script import run_models
 from studies.agent_vs_script.analyse import BASELINE, agent_chooses, difference, load
 from studies.agent_vs_script.worlds import TRAPS
-from tests.analyst.scripted import BOTH, FINISH, SCOPE, call
+from tests.analyst.scripted import BOTH, FINISH, SCOPE, call, judge
 
 FIT = call("fit", outcome="units_sold", drivers=BOTH, season=True, trend=True)
-STEPS = [SCOPE, call("leave_out", column="store_visits"), FINISH]
-
-
 def _sensible(messages, tools):
-    """Picks its step from how far the conversation has got, so runs can share it."""
-    if tools[0]["function"]["name"] == "fit":
+    name = tools[0]["function"]["name"]
+    if len(tools) == 2 and name == "fit":
         return ModelTurn(tool_calls=[FIT], cost_usd=0.01)
-    return ModelTurn(tool_calls=[STEPS[sum(m["role"] == "assistant" for m in messages)]], cost_usd=0.01)
+    if name == "judge":
+        return ModelTurn(tool_calls=[judge(tools, {"store_visits": "caused_by_change"})], cost_usd=0.01)
+    return ModelTurn(tool_calls=[SCOPE if name == "scope" else FINISH], cost_usd=0.01)
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +37,7 @@ def test_both_arms_are_graded_saved_and_not_repeated(tmp_path):
         ("agent", "plain"), ("agent", "visits"), ("one_choice", "plain"), ("one_choice", "visits"),
     ]
     assert set(rows["grade"]) == {"right"}
-    assert rows.set_index("who").loc["agent", "cost_usd"].tolist() == pytest.approx([0.03, 0.03])
+    assert rows.set_index("who").loc["agent", "cost_usd"].between(0.019, 0.031).all()
 
     def never(messages, tools):
         raise AssertionError("already done")

@@ -22,15 +22,21 @@ def _call(name: str, **arguments: object) -> ToolCall:
 
 
 def leaving_out(frame: pd.DataFrame, columns: list[str]) -> Answer:
-    """Ask for these columns to be left out, in order, then finish."""
-    plan = [
+    """Say that the change causes these columns, whenever asked, and nothing else."""
+    scope, finish = (
         _call("scope", outcome="units_sold", changes_percent={"ad_spend": 100}),
-        *[_call("leave_out", column=column) for column in columns],
         _call("finish", doubts=[], would_settle_it=""),
-    ]
+    )
 
     def stand_in(messages, tools) -> ModelTurn:
-        return ModelTurn(tool_calls=[plan[sum(m["role"] == "assistant" for m in messages)]])
+        first = tools[0]["function"]
+        if first["name"] == "judge":
+            asked = [c for c in first["parameters"]["properties"] if c != "why"]
+            verdicts = {
+                c: {"reason": "", "verdict": "caused_by_change" if c in columns else "separate_cause"} for c in asked
+            }
+            return ModelTurn(tool_calls=[_call("judge", **verdicts)])
+        return ModelTurn(tool_calls=[scope if first["name"] == "scope" else finish])
 
     return agent(Dataset(frame, "week"), stand_in)[0]
 

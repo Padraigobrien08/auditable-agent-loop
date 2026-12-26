@@ -32,7 +32,11 @@ const RUN: InvestigationEvent[] = [
     finding: {
       status: "answered", headline: "Doubling ad spend would probably raise units sold by about 8%.",
       outcomes: [{ name: "units_sold", value: 0.078, low: 0.06, high: 0.097, clear: true, basis: "estimated" }],
-      changes: { ad_spend: 1 }, doubts: ["Ads may just follow busy weeks."], would_settle_it: "A test.", left_out: { store_visits: "Ads bring the visits." }, models_tried: 3, models_kept: 2,
+      changes: { ad_spend: 1 }, doubts: ["Ads may just follow busy weeks."], would_settle_it: "A test.", outcome: "units_sold",
+      assumptions: [
+        { column: "store_visits", verdict: "caused_by_change", reason: "Ads bring people in.", if_switched: "There’s no clear sign." },
+        { column: "price", verdict: "separate_cause", reason: null, if_switched: "It would cut sales." },
+      ], models_tried: 3, models_kept: 2,
     },
   }),
 ];
@@ -85,7 +89,37 @@ it("shows each step as it arrives, then the answer above them", async () => {
   expect(screen.getAllByText(/^(Everything|Without)/).map((e) => e.textContent)).toEqual([
     "Everything allowed for", "Without time of year", "Without price",
   ]);
-  expect(screen.getByText(/It left out store visits: Ads bring the visits\./)).toBeTruthy();
+  expect(screen.getByText("The agent’s reason: Ads bring people in.")).toBeTruthy();
+});
+
+it("lets the visitor overrule the agent, and keeps the answer if that fails", async () => {
+  await begin();
+  await push(RUN);
+  await close();
+  const finding = RUN.at(-1)!.finding!;
+  const choose = () =>
+    act(async () => void fireEvent.click(screen.getAllByRole("radio", { name: "It would happen anyway" })[0]));
+
+  vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 }));
+  await choose();
+  expect(screen.getByRole("alert").textContent).toMatch(/Nothing has changed/);
+  expect(screen.getByRole("heading", { name: finding.headline })).toBeTruthy();
+
+  const revised = {
+    ...finding, headline: "There’s no clear sign.", doubts: [], would_settle_it: null,
+    assumptions: finding.assumptions!.map((a) => ({ ...a, verdict: "separate_cause", reason: null })),
+  };
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(revised)));
+  await choose();
+  const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+  expect(url).toBe("/api/what-if/shop-sales/revise");
+  expect(JSON.parse(String(init!.body))).toEqual({
+    outcome: "units_sold", changes: { ad_spend: 1 }, verdicts: { store_visits: "separate_cause", price: "separate_cause" },
+  });
+  expect(screen.getByRole("heading", { name: "There’s no clear sign." })).toBeTruthy();
+  expect(screen.getByText("You said so.")).toBeTruthy();
+  expect(screen.getByText("Ads may just follow busy weeks.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("says so when the run breaks off without an answer", async () => {

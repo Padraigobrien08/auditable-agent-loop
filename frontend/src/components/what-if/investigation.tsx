@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Assumptions } from "@/components/what-if/assumptions";
 import {
   columnLabel,
   dependence,
@@ -9,6 +10,7 @@ import {
   groupByRound,
   readEvents,
   type Finding,
+  type Verdict,
   type InvestigationEvent,
 } from "@/lib/investigation-events";
 import { describeStep, formatChange } from "@/lib/what-if";
@@ -19,9 +21,17 @@ const TITLES: Record<string, string> = {
   fit: "Tried a model",
   challenge: "Tried to prove it wrong",
   depends_on: "Checked what the answer rests on",
-  leave_out: "Argued a column doesn’t belong",
+  linked: "Looked for columns the change might cause",
+  judge: "Judged what causes what",
+  leave_out: "Acted on that judgement",
   test_unseen: "Tested on weeks it hadn’t seen",
   simulate: "Ran the what-if",
+};
+
+const VERDICTS: Record<Verdict, string> = {
+  caused_by_change: "caused by the change",
+  separate_cause: "a separate cause",
+  cannot_tell: "can’t tell",
 };
 
 type Status = "idle" | "running" | "done" | "stopped" | "failed";
@@ -31,6 +41,8 @@ const pct = (percent: number) => formatChange(percent / 100, 1);
 function Step({ event }: Readonly<{ event: InvestigationEvent }>) {
   const effects = event.ok ? fitEffects(event) : [];
   const rests = dependence(event);
+  const verdicts = event.ok && event.tool === "judge" ? Object.entries(event.result.verdicts ?? {}) : [];
+  const reasons = (event.result.reasons ?? {}) as Record<string, string>;
   return (
     <div className="min-w-0">
       <p className="flex flex-wrap items-baseline gap-x-3">
@@ -67,6 +79,18 @@ function Step({ event }: Readonly<{ event: InvestigationEvent }>) {
           ))}
         </dl>
       ) : null}
+      {verdicts.length ? (
+        <ul className="mt-2 max-w-[65ch] space-y-1 text-[13px]">
+          {verdicts.map(([column, verdict]) => (
+            <li key={column}>
+              <span className="font-medium">
+                {columnLabel(column)}: {VERDICTS[verdict as Verdict]}.
+              </span>{" "}
+              {reasons[column]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {rests.length ? (
         <dl className="mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[13px]">
           {rests.map((r) => (
@@ -81,11 +105,48 @@ function Step({ event }: Readonly<{ event: InvestigationEvent }>) {
   );
 }
 
-function Answer({ finding }: Readonly<{ finding: Finding }>) {
+function Answer({ dataset, original }: Readonly<{ dataset: string; original: Finding }>) {
+  const [finding, setFinding] = useState(original);
+  const [corrected, setCorrected] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function correct(column: string, verdict: Verdict) {
+    const before = finding.assumptions ?? [];
+    const verdicts = Object.fromEntries(before.map((a) => [a.column, a.verdict]));
+    setBusy(true);
+    setProblem(null);
+    try {
+      const res = await fetch(`/api/what-if/${encodeURIComponent(dataset)}/revise`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outcome: finding.outcome,
+          changes: finding.changes,
+          verdicts: { ...verdicts, [column]: verdict },
+        }),
+      });
+      if (!res.ok) throw new Error();
+      const revised = (await res.json()) as Finding;
+      const reasons = new Map(before.map((a) => [a.column, a.reason]));
+      setFinding({
+        ...revised,
+        // The agent’s doubts were about its own answer, but still apply to the data.
+        doubts: original.doubts,
+        would_settle_it: original.would_settle_it,
+        assumptions: revised.assumptions?.map((a) => ({ ...a, reason: reasons.get(a.column) ?? null })),
+      });
+      setCorrected((all) => new Set(all).add(column));
+    } catch {
+      setProblem("The answer could not be updated. Nothing has changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const [main, ...others] = finding.outcomes;
-  const leftOut = Object.entries(finding.left_out ?? {});
   return (
-    <section aria-label="Answer" className="mt-8">
+    <section aria-label="Answer" aria-live="polite" className="mt-8">
       <h2 className="max-w-[24ch] text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
         {finding.headline}
       </h2>
@@ -100,12 +161,18 @@ function Answer({ finding }: Readonly<{ finding: Finding }>) {
           {columnLabel(o.name)}: {formatChange(o.value)}, likely {formatChange(o.low)} to {formatChange(o.high)}.
         </p>
       ))}
-      {leftOut.map(([column, reason]) => (
-        <p key={column} className="mt-4 max-w-[65ch]">
-          <span className="font-medium">This rests on the agent’s judgement.</span> It left out{" "}
-          {columnLabel(column).toLowerCase()}: {reason}
+      <Assumptions
+        assumptions={finding.assumptions ?? []}
+        cause={Object.keys(finding.changes).map(columnLabel).join(" and ")}
+        corrected={corrected}
+        busy={busy}
+        onCorrect={correct}
+      />
+      {problem ? (
+        <p role="alert" className="mt-3 text-[13px] text-[var(--status-danger-ink)]">
+          {problem}
         </p>
-      ))}
+      ) : null}
       {finding.doubts.length || finding.would_settle_it ? (
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           {finding.doubts.length ? (
@@ -197,7 +264,7 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
         </p>
       ) : null}
 
-      {finding ? <Answer finding={finding} /> : null}
+      {finding ? <Answer dataset={dataset} original={finding} /> : null}
       {problem ? (
         <p role="alert" className="mt-6 text-[var(--status-danger-ink)]">
           {problem}

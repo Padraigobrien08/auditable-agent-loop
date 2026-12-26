@@ -30,15 +30,28 @@ class OutcomeRange(_Record):
     )
 
 
+#: Whether a column that moves with the change is caused by it (so is left out of the model) or not.
+Verdict = Literal["caused_by_change", "separate_cause", "cannot_tell"]
+
+
+class Assumption(_Record):
+    """A judgement the answer rests on, which the data cannot settle and a person may correct."""
+
+    column: str
+    verdict: Verdict = Field(description="``cannot_tell`` is treated as a separate cause.")
+    reason: str | None = None
+    if_switched: str = Field(description="The headline if this one judgement were the other way round.")
+
+
 class Finding(_Record):
     status: Literal["answered", "declined"]
     headline: str = Field(description="Written by code from the numbers, never by the model.")
     outcomes: list[OutcomeRange] = []
+    outcome: str | None = None
     changes: dict[str, float] = {}
     doubts: list[str] = []
     would_settle_it: str | None = None
-    #: Columns the agent argued are results of the change, each with its reason.
-    left_out: dict[str, str] = {}
+    assumptions: list[Assumption] = []
     models_tried: int = 0
     models_kept: int = 0
 

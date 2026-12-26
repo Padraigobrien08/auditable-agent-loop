@@ -14,11 +14,13 @@ from datetime import UTC, date, datetime
 
 import structlog
 
-from analyst import Budget, Event, Model, ModelTurn, ToolCall, investigate
+from analyst import Budget, Event, Finding, Model, ModelTurn, ToolCall, answer_with, investigate
 from analyst.investigator import ModelUnavailable
+from analyst.workbench import ToolError
 from backend.config.settings import Settings
 from backend.llm.pricing import parse_model_prices
-from backend.services.what_if_service import dataset_for_analyst
+from backend.schemas.what_if import ReviseRequest
+from backend.services.what_if_service import InvalidScenario, dataset_for_analyst
 
 log = structlog.get_logger(__name__)
 
@@ -109,6 +111,14 @@ def start_investigation(slug: str, question: str, settings: Settings) -> Iterato
     limit = settings.analyst_max_cost_usd
     daily_spend.reserve(limit, settings.analyst_daily_cost_usd)
     return _run(question, investigate(question, data, Budget(max_cost_usd=limit), model), limit)
+
+
+def revise(slug: str, request: ReviseRequest) -> Finding:
+    """Answer again under a person's judgements. Arithmetic only, so it is free and needs no limit."""
+    try:
+        return answer_with(dataset_for_analyst(slug), request.outcome, request.changes, request.verdicts)
+    except ToolError as exc:
+        raise InvalidScenario(str(exc)) from exc
 
 
 def _run(question: str, events: Iterator[Event], reserved: float) -> Iterator[Event]:

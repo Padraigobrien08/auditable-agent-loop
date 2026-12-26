@@ -8,24 +8,25 @@ from pathlib import Path
 
 import pytest
 
-from analyst import Budget, Dataset, ToolCall, investigate
+from analyst import Budget, Dataset, ModelTurn, ToolCall, answer_with, investigate
 from analyst.investigator import ModelUnavailable
 from analyst.numbers import is_stated, is_supported
+from analyst.workbench import ToolError
 from studies.agent_vs_script.worlds import QUESTION as STUDY_QUESTION
 from studies.agent_vs_script.worlds import build
 
 from .scripted import BOTH, FINISH, GOOD_RUN, QUESTION, SCOPE, Scripted, call, shop
 
-CHECKS = ["look", "fit", "fit", "challenge", "depends_on"]
+CHECKS = ["look", "fit", "fit", "challenge", "depends_on", "linked"]
 
 
 def _run(rounds, question=QUESTION, budget=None, data=None, **kwargs):
     return list(investigate(question, data or shop(), budget or Budget(), Scripted(rounds, **kwargs)))
 
 
-def _study(world, *steps):
+def _study(world, verdicts=None, **kwargs):
     data = Dataset(build(world, 0).frame, "week")
-    return _run([[SCOPE], *[[s] for s in steps], [FINISH]], question=STUDY_QUESTION, data=data)
+    return _run([[SCOPE], [FINISH]], question=STUDY_QUESTION, data=data, verdicts=verdicts, **kwargs)
 
 
 def _tools(events, by):
@@ -56,30 +57,76 @@ def test_the_model_cannot_change_the_answer_by_fitting_something_else():
     assert _run([[SCOPE], [naive], [FINISH]])[-1].finding.outcomes == quiet.outcomes
 
 
-def test_leaving_out_a_result_of_the_change_corrects_the_answer():
+def test_judging_a_column_as_caused_by_the_change_corrects_the_answer():
     truth = build("visits", 0).truth
     before = _study("visits")[-1].finding
-    events = _study("visits", call("leave_out", column="store_visits"))
+    events = _study("visits", {"store_visits": "caused_by_change"})
     after = events[-1].finding
     assert abs(before.outcomes[0].value - truth) > 0.1
     assert abs(after.outcomes[0].value - truth) < 0.05
-    assert after.left_out == {"store_visits": "Because."}
+    assert "leave_out" in _tools(events, "code")
+    assumed = next(a for a in after.assumptions if a.column == "store_visits")
+    assert (assumed.verdict, assumed.reason) == ("caused_by_change", "Because of what store_visits means.")
+    # The judgement that moves the answer most comes first.
+    assert after.assumptions[0].column == before.assumptions[0].column == "store_visits"
+    # Each side says what the other would have answered.
+    assert assumed.if_switched == before.headline
+    assert next(a for a in before.assumptions if a.column == "store_visits").if_switched == after.headline
 
 
-def test_a_column_the_change_does_not_move_cannot_be_left_out():
-    step = next(e for e in _study("visits", call("leave_out", column="emails_sent")) if e.tool == "leave_out")
-    assert not step.ok
-    events = _study("plain", call("leave_out", column="emails_sent"))
-    refused = next(e for e in events if e.tool == "leave_out")
-    assert "no clear link" in refused.summary
-    assert events[-1].finding.left_out == {}
+def test_not_being_able_to_tell_keeps_the_column_in():
+    unsure = _study("visits", {"store_visits": "cannot_tell"})[-1].finding
+    assert unsure.outcomes == _study("visits")[-1].finding.outcomes
+    assert "cannot_tell" in {a.verdict for a in unsure.assumptions}
 
 
-def test_leaving_out_needs_a_reason():
-    no_reason = ToolCall("x", "leave_out", json.dumps({"column": "store_visits"}))
-    invented = ToolCall("x", "leave_out", json.dumps({"why": "Ads add 77% visits.", "column": "store_visits"}))
-    for bad in (no_reason, invented):
-        assert _study("visits", bad)[-1].finding.left_out == {}
+def _judging(*answers):
+    """Gives these answers when asked to judge, then stops answering."""
+    plan = iter(answers)
+
+    def model(messages, tools):
+        name = tools[0]["function"]["name"]
+        if name == "judge":
+            arguments = next(plan, None)
+            if arguments is None:
+                raise ModelUnavailable
+            return ModelTurn(tool_calls=[call("judge", **arguments)])
+        return ModelTurn(tool_calls=[SCOPE if name == "scope" else FINISH])
+
+    data = Dataset(build("visits", 0).frame, "week")
+    return list(investigate(STUDY_QUESTION, data, Budget(), model))
+
+
+def test_every_column_must_be_judged_and_silence_is_not_a_judgement():
+    linked = next(e for e in _study("visits") if e.tool == "linked").result["columns"]
+    good = {c: {"reason": "r", "verdict": "caused_by_change"} for c in linked}
+    for bad in ({}, {**good, "price_of_tea": good["store_visits"]}, {**good, "store_visits": {"verdict": "maybe"}},
+                {**good, "store_visits": "caused_by_change"}, {**good, "store_visits": {"verdict": ["x"]}}):
+        events = _judging(bad, good)
+        judged = [e for e in events if e.tool == "judge"]
+        assert [e.ok for e in judged] == [False, True]
+    given_up = _judging({}, {}, {})[-1].finding
+    assert {a.verdict for a in given_up.assumptions} == {"cannot_tell"}
+    assert _judging()[-1].finding.outcomes == given_up.outcomes
+
+
+def test_a_reason_with_an_invented_number_is_withheld_but_the_judgement_stands():
+    linked = next(e for e in _study("visits") if e.tool == "linked").result["columns"]
+    answer = {c: {"reason": "Ads bring 77% of them.", "verdict": "caused_by_change"} for c in linked}
+    assumed = _judging(answer)[-1].finding.assumptions
+    assert {a.reason for a in assumed} == {None} and {a.verdict for a in assumed} == {"caused_by_change"}
+
+
+def test_a_person_can_correct_the_judgement():
+    data = Dataset(build("visits", 0).frame, "week")
+    agent_said = _study("visits", {"store_visits": "caused_by_change"})[-1].finding
+    same = answer_with(data, "units_sold", {"ad_spend": 1.0}, {a.column: a.verdict for a in agent_said.assumptions})
+    assert (same.headline, same.outcomes) == (agent_said.headline, agent_said.outcomes)
+    switched = answer_with(data, "units_sold", {"ad_spend": 1.0}, {"store_visits": "separate_cause"})
+    assumed = next(a for a in agent_said.assumptions if a.column == "store_visits")
+    assert switched.headline == assumed.if_switched
+    with pytest.raises(ToolError, match="Not a column that moves"):
+        answer_with(data, "units_sold", {"ad_spend": 1.0}, {"units_sold": "separate_cause"})
 
 
 def test_it_declines_when_the_outcome_drives_the_cause():
@@ -150,9 +197,7 @@ def test_a_question_about_something_else_is_declined():
         call("fit", outcome="units_sold", drivers=BOTH, delays={"ad_spend": [99]}),
         call("fit", outcome="units_sold", drivers=BOTH, delays=[1]),
         call("challenge", model="m9", driver="price", test="chance"),
-        call("leave_out", column="ad_spend"),
-        call("leave_out", column="weather"),
-        call("leave_out"),
+        call("judge"),
     ],
 )
 def test_a_bad_call_is_reported_back_and_the_run_continues(bad):
@@ -189,7 +234,7 @@ def test_an_unreachable_model_fails_before_the_question_is_read_but_not_after():
     assert events[-1].kind == "failed" and events[-1].finding is None
 
     def then_down(messages, tools, _model=Scripted([[SCOPE]])):
-        if tools[0]["function"]["name"] != "scope":
+        if tools[0]["function"]["name"] != "scope":  # Lost before judging or challenging.
             raise ModelUnavailable
         return _model(messages, tools)
 

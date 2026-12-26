@@ -6,7 +6,7 @@ from typing import Any
 
 #: Recorded with every run. Raise it when the instructions or what the tools report change, so runs
 #: made under different rules are never mixed up.
-PROMPT_VERSION = 5
+PROMPT_VERSION = 6
 
 SYSTEM_PROMPT = """\
 You are a careful data analyst answering one what-if question about a table of past data. Code \
@@ -17,16 +17,17 @@ First, call scope to say what the question changes and which column it asks abou
 if the table cannot answer the question at all.
 
 Then code fits a main model that allows for every other column, the time of year, a steady trend \
-and delayed effects. It checks whether the outcome drives the cause instead, and shows how the \
-answer moves when each thing is left out. Read those results, then challenge the answer:
-- For each other column, ask what it is. Something that happens alongside the change, such as a \
-price, belongs in the model. Something the change itself brings about does not: if training raises \
-skill and skill raises output, a model that holds skill fixed hides what training does. Call \
-leave_out for a column only if the change causes it, and say how.
-- If something else worries you, test it with fit or challenge. These do not change the answer, \
-but what they show can become a doubt.
-- Think about what is not in the table that could explain the result.
-- When there is nothing left worth testing, call finish. Finishing at once is fine.
+and delayed effects, and runs its checks. You will be asked about each column that moves with the \
+change. The data cannot show which causes which, so use what the names mean:
+- caused_by_change: the change brings it about. If training raises skill and skill raises output, a \
+model that holds skill fixed hides what training does. Code will leave this column out.
+- separate_cause: it would happen anyway, even if it tends to come at the same time as the change. \
+Leaving it out would credit the change with its work. Code will keep it in.
+- cannot_tell: the name does not say. Do not guess.
+
+After that, look for reasons the answer is wrong. Test them with fit or challenge if you can, and \
+think about what is not in the table. These do not change the answer, but can become doubts. When \
+there is nothing left worth testing, call finish.
 
 Every tool takes "why". Write one or two short, plain sentences for someone who is not a \
 statistician. Do not state a number unless a tool or the question gave it to you.
@@ -89,14 +90,29 @@ FIT_TOOL = _tool(
     ["outcome", "drivers"],
 )
 
+
+def judge_tools(columns: list[str]) -> list[dict[str, Any]]:
+    """A question about every column at once. Each one must be answered."""
+    answer = {
+        "type": "object",
+        "properties": {
+            "reason": {"type": "string", "description": "One short, plain sentence."},
+            "verdict": {"type": "string", "enum": ["caused_by_change", "separate_cause", "cannot_tell"]},
+        },
+        "required": ["reason", "verdict"],
+        "additionalProperties": False,
+    }
+    return [
+        _tool(
+            "judge",
+            "For each column that moves with the change, say whether the change causes it.",
+            {column: answer for column in columns},
+            columns,
+        )
+    ]
+
+
 TOOLS: list[dict[str, Any]] = [
-    _tool(
-        "leave_out",
-        "Take a column out of the main model because the change itself causes it. Refused if the data "
-        "shows no link from the change to the column. This is the only step that changes the answer.",
-        {"column": {"type": "string"}},
-        ["column"],
-    ),
     FIT_TOOL,
     _tool(
         "challenge",

@@ -35,13 +35,28 @@ GOOD_RUN: list[list[ToolCall]] = [
 ]
 
 
+def judge(tools: list[dict[str, Any]], verdicts: dict[str, str]) -> ToolCall:
+    asked = [c for c in tools[0]["function"]["parameters"]["properties"] if c != "why"]
+    return call(
+        "judge",
+        **{c: {"reason": f"Because of what {c} means.", "verdict": verdicts.get(c, "separate_cause")} for c in asked},
+    )
+
+
 class Scripted:
-    def __init__(self, rounds: list[list[ToolCall]], cost_usd: float = 0.0) -> None:
+    """Plays the rounds in order. Asked to judge, it gives ``verdicts``, or "separate_cause"."""
+
+    def __init__(
+        self, rounds: list[list[ToolCall]], cost_usd: float = 0.0, verdicts: dict[str, str] | None = None
+    ) -> None:
+        self._verdicts = verdicts or {}
         self._rounds = list(rounds)
         self._cost = cost_usd
         self.messages: list[dict[str, Any]] = []
 
     def __call__(self, messages, tools) -> ModelTurn:
         self.messages = messages
+        if tools[0]["function"]["name"] == "judge":
+            return ModelTurn(tool_calls=[judge(tools, self._verdicts)], cost_usd=self._cost)
         calls = self._rounds.pop(0) if self._rounds else [call("nothing")]
         return ModelTurn(tool_calls=calls, cost_usd=self._cost)
