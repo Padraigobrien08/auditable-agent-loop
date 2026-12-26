@@ -26,7 +26,7 @@ botocore==1.43.56
     # via
     #   boto3
     #   s3transfer
-certifi==2026.7.22
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
@@ -41,7 +41,7 @@ cryptography==50.0.0
     # via pyjwt
 distro==1.9.0
     # via openai
-dnspython==2.8.0
+dnspython==2.9.2
     # via email-validator
 email-validator==2.3.0
     # via -r requirements-backend.txt
@@ -85,7 +85,7 @@ mako==1.3.12
     # via alembic
 markupsafe==3.0.3
     # via mako
-mcp==1.29.0
+mcp==1.30.0
     # via -r requirements.txt
 numpy==2.5.1
     # via
@@ -93,25 +93,31 @@ numpy==2.5.1
     #   pandas
 openai==2.53.0
     # via -r requirements-backend.txt
-opentelemetry-api==1.44.0
+opentelemetry-api==1.46.2
     # via
     #   -r requirements.txt
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-exporter-otlp-proto-common==1.44.0
+opentelemetry-exporter-http-transport==0.67b2
     # via opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-proto-http==1.44.0
+opentelemetry-exporter-otlp-common==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.46.2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.46.2
     # via -r requirements-backend.txt
-opentelemetry-proto==1.44.0
+opentelemetry-proto==1.46.2
     # via
     #   opentelemetry-exporter-otlp-proto-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-sdk==1.44.0
+opentelemetry-sdk==1.46.2
     # via
     #   -r requirements-backend.txt
+    #   opentelemetry-exporter-otlp-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-semantic-conventions==0.65b0
+opentelemetry-semantic-conventions==0.67b2
     # via opentelemetry-sdk
 pandas==3.0.5
     # via -r requirements.txt
@@ -161,6 +167,7 @@ referencing==0.37.0
 requests==2.34.2
     # via
     #   -r requirements.txt
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
 rpds-py==2026.6.3
     # via
