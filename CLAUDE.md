@@ -1,7 +1,8 @@
 # Auditable agent loop
 
-A what-if simulator for tabular data, built on an auditable agent loop. Scenario simulation is
-planned, not built; today the loop analyses past data, and SEC EDGAR is one adapter.
+A what-if simulator for tabular data, built on an auditable agent loop. The `/what-if`
+screen uses `agentic/simulation/` (maths) and `analyst/` (the new agent; never imports `backend/`).
+The older loop, chat and SEC EDGAR code is due to be removed.
 Python/FastAPI/SQLAlchemy backend + worker, two MCP servers, Next.js frontend, Postgres.
 
 **The governing invariant: the LLM plans and interprets; deterministic code computes.
@@ -11,7 +12,7 @@ every run is reproducible from persisted structured state.
 `insufficient_evidence` and `rejected` are first-class outcomes. Never turn uncertainty into
 an error, a silent fallback, or a fabricated number.
 
-Active plan: `docs/decisions/2026-12-25-what-if-simulator.md` (audience, hosting and budget decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
+Active plan: `docs/decisions/2026-12-25-agent-core.md`, extending `docs/decisions/2026-12-25-what-if-simulator.md` (audience, hosting and budget decisions still from `2026-08-11-showcase-direction.md`). `.planning/` is local-only and gitignored; never cite it from tracked files.
 
 ## Commands
 
@@ -67,6 +68,12 @@ that was broken.
 - Alembic migrations are additive and reversible. Write a real `downgrade()`.
 - Keep suppressions narrow and justified (`# noqa: BLE001` at a defensive boundary, not blanket).
 - Explain _why_ in comments, not what. Module docstrings state the boundary the file owns.
+
+## Studies
+
+- `studies/` holds the experiments behind the analyst's design. Record every result, good or bad, in
+  `studies/FINDINGS.md`, with its source, how to repeat it and what it does not show.
+- Freeze a study's design in a commit before generating its shops. Seeds below 1000 are for practice.
 
 ## Repo etiquette
 

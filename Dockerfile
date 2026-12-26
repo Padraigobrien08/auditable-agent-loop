@@ -18,7 +18,9 @@ RUN pip install --no-cache-dir --upgrade pip \
 COPY backend ./backend
 COPY edgar_project ./edgar_project
 COPY agentic ./agentic
+COPY analyst ./analyst
 COPY src ./src
+COPY demo/datasets ./demo/datasets
 COPY config.py ./
 COPY alembic ./alembic
 COPY alembic.ini ./

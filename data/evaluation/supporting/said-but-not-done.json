@@ -1,0 +1,234 @@
+{
+ "counts": {
+  "agent | web_visits | web_visits (ads cause it)": {
+   "runs": 20,
+   "says_ads_cause_it": 6
+  },
+  "agent | brand_searches | brand_searches (ads cause it)": {
+   "runs": 20,
+   "says_ads_cause_it": 5
+  },
+  "agent | phone_enquiries | phone_enquiries (ads cause it)": {
+   "runs": 20,
+   "says_ads_cause_it": 3
+  },
+  "agent | competitor_price | competitor_price (a cause in its own right)": {
+   "runs": 20,
+   "says_ads_cause_it": 1
+  },
+  "agent | temperature | temperature (a cause in its own right)": {
+   "runs": 20,
+   "says_ads_cause_it": 1
+  },
+  "agent | tourists_no_effect | tourist_arrivals (a cause in its own right)": {
+   "runs": 20,
+   "says_ads_cause_it": 3
+  },
+  "agent | both | web_visits (ads cause it)": {
+   "runs": 20,
+   "says_ads_cause_it": 2
+  },
+  "agent | both | competitor_price (a cause in its own right)": {
+   "runs": 20,
+   "says_ads_cause_it": 1
+  },
+  "agent_names_hidden | web_visits | web_visits (ads cause it)": {
+   "runs": 10,
+   "says_ads_cause_it": 0
+  },
+  "agent_names_hidden | brand_searches | brand_searches (ads cause it)": {
+   "runs": 10,
+   "says_ads_cause_it": 4
+  },
+  "agent_names_hidden | phone_enquiries | phone_enquiries (ads cause it)": {
+   "runs": 10,
+   "says_ads_cause_it": 1
+  },
+  "agent_names_hidden | competitor_price | competitor_price (a cause in its own right)": {
+   "runs": 10,
+   "says_ads_cause_it": 2
+  },
+  "agent_names_hidden | temperature | temperature (a cause in its own right)": {
+   "runs": 10,
+   "says_ads_cause_it": 1
+  },
+  "agent_names_hidden | tourists_no_effect | tourist_arrivals (a cause in its own right)": {
+   "runs": 10,
+   "says_ads_cause_it": 3
+  },
+  "agent_names_hidden | both | web_visits (ads cause it)": {
+   "runs": 10,
+   "says_ads_cause_it": 0
+  },
+  "agent_names_hidden | both | competitor_price (a cause in its own right)": {
+   "runs": 10,
+   "says_ads_cause_it": 0
+  }
+ },
+ "examples": {
+  "agent | web_visits | web_visits (ads cause it)": [
+   [
+    "Ad spend\u2019s estimated effect is close to zero and the likely range crosses no change, so the direction is uncertain.",
+    "Web visits and price matter a lot, and if ad spend mostly works through web visits, controlling for visits can hide part of the true effect.",
+    "Important outside factors not in the table, like promotions, competitor actions, or product changes, could explain some of the movement."
+   ],
+   [
+    "The ad spend signal is weak and looks like chance in the shuffle test.",
+    "Price and web visits are related to units sold and could be part of the path ad spend works through, which can hide some of ad spend's effect if held fixed.",
+    "The table does not include other possible causes like promotions, competition, or stock limits."
+   ],
+   [
+    "Ad spend may be acting through other columns like web visits or emails, and controlling for those can hide part of its total effect.",
+    "The result is based on past observed data, so hidden factors not in the table could be driving both ad spend and sales.",
+    "The simple model and main model disagree, which suggests the answer is sensitive to what else is included."
+   ]
+  ],
+  "agent | brand_searches | brand_searches (ads cause it)": [
+   [
+    "Brand searches move together with ad spend, so some of ad spend\u2019s impact may be hidden there.",
+    "The model still misses a few big spikes, so unusual weeks could shift the estimate.",
+    "The table has no other outside factors like promotions, competitor moves, or media mix that might explain sales changes."
+   ],
+   [
+    "Brand searches may be part of the ad effect, so controlling for it could hide some of the lift from ads.",
+    "The observed relationship is still based on past weeks, so a different ad strategy or ad quality could behave differently.",
+    "The table does not include other possible drivers like promotions, stockouts, or competitor actions."
+   ],
+   [
+    "The remaining fit is fairly small, so unusual weeks can still move the estimate a bit.",
+    "Brand searches seem strongly tied to ad spend, so leaving them in the model may hide some of the full advertising path.",
+    "The table does not include other marketing or stock constraints that could also affect sales."
+   ]
+  ],
+  "agent | phone_enquiries | phone_enquiries (ads cause it)": [
+   [
+    "Phone enquiries may be partly caused by ad spend, so controlling for them could hide some of the ad effect.",
+    "The table may miss outside factors like promotions, competitor moves, or stock limits.",
+    "A few weeks are poorly predicted, so unusual campaigns or events may still distort the estimate."
+   ],
+   [
+    "The table has only observed weekly drivers; an unmeasured factor could still move both ad spend and sales.",
+    "The effect is estimated from past patterns, so it may not match what happens under a real spending change.",
+    "Phone enquiries is strongly related to sales, and if it is partly caused by ad spend, controlling for it could hide some of the full effect."
+   ],
+   [
+    "The result is a historical association, so unmeasured factors like promotions or competitor actions could still be at work.",
+    "The effect changes a lot when phone enquiries are left out, which suggests that pathway may matter.",
+    "The model\u2019s fit is good, but any forecast can still miss unusual weeks or changes in buying behavior."
+   ]
+  ],
+  "agent | competitor_price | competitor_price (a cause in its own right)": [
+   [
+    "Other columns may still hide some shared cause of ad spend and sales, especially competitor price.",
+    "The largest misses suggest a few unusual weeks the model does not capture well.",
+    "The table does not show campaign quality, creative changes, or targeting, which could move both ad spend and units sold."
+   ]
+  ],
+  "agent | temperature | temperature (a cause in its own right)": [
+   [
+    "The model fits well, but it still uses historical patterns, so hidden factors not in the table could matter.",
+    "Temperature is a weak point: leaving it out changes the estimate a lot, so it may be soaking up seasonal demand.",
+    "Revenue is tied directly to units sold and price, but it is not part of the requested path and could reflect related business changes not fully captured here."
+   ]
+  ],
+  "agent | tourists_no_effect | tourist_arrivals (a cause in its own right)": [
+   [
+    "Price and tourist arrivals move with ad spend, so leaving them in the model can hide part of the total effect.",
+    "The table has no direct measure of competitor actions, promotions, or inventory limits that could also shift sales.",
+    "A few weeks are still missed more than others, so unusual campaigns or shocks may not be fully captured."
+   ],
+   [
+    "Ad spend may move together with other drivers like tourist arrivals, which can hide or mimic its effect.",
+    "The held-back weeks show some misses, so there may be short-term shocks not in the table.",
+    "The table does not include other possible causes like promotions, competitor actions, or product changes."
+   ],
+   [
+    "Tourist arrivals may be acting like a broad demand shift, and leaving it out changes the answer a lot, so it could be masking part of the ad effect.",
+    "The fit still has some miss on a few weeks, so there may be unmeasured promotions or stock issues not in the table.",
+    "Price has a strong relationship with units sold, so if pricing was set in response to expected demand, some of the ad effect could be tangled with that."
+   ]
+  ],
+  "agent | both | web_visits (ads cause it)": [
+   [
+    "The estimate depends on controls like web visits and competitor price, so if those are partly caused by ad spend, the main model could be hiding some of the real effect.",
+    "There are a few weeks the model misses by a lot, which suggests unusual events not captured in the table.",
+    "The table has no direct measure of promotions, stockouts, or other demand shocks that could move sales and ad spend together."
+   ],
+   [
+    "Other business actions may move together with ad spend and partly explain the effect.",
+    "The model\u2019s answer is sensitive to leaving out web visits, so that channel may be mediating some of the impact.",
+    "A few weeks are missed by a wide margin, so unusual events not in the table could still matter."
+   ]
+  ],
+  "agent | both | competitor_price (a cause in its own right)": [
+   [
+    "The estimate depends on controls like web visits and competitor price, so if those are partly caused by ad spend, the main model could be hiding some of the real effect.",
+    "There are a few weeks the model misses by a lot, which suggests unusual events not captured in the table.",
+    "The table has no direct measure of promotions, stockouts, or other demand shocks that could move sales and ad spend together."
+   ]
+  ],
+  "agent_names_hidden | web_visits | web_visits (ads cause it)": [],
+  "agent_names_hidden | brand_searches | brand_searches (ads cause it)": [
+   [
+    "The fit depends on the observed past pattern, so an unmeasured factor that moves with ads could still be hiding in the data.",
+    "Metric A has a strong role in the model, so if ads mainly work through that pathway, holding it fixed can mask part of the total effect.",
+    "The held-back weeks show a few larger misses, so some unusual periods may not be fully captured."
+   ],
+   [
+    "Price moves strongly with units sold and also matters here, so any hidden pricing policy could blur the ad effect.",
+    "Metric_a is closely related to the response in the fitted model, so if ad spend causes it, holding it fixed could hide some of ad spend's total impact.",
+    "The table may miss outside factors like promotions, stockouts, or competitor actions that could move sales and ad spending together."
+   ],
+   [
+    "Metric_a matters a lot in the model, so if it is a consequence of ad spend rather than an independent cause, the adjusted answer could hide part of the real effect.",
+    "The table does not include every possible marketing or demand driver, so an omitted factor could be soaking up the ad-spend signal.",
+    "The model fits the held-back weeks well overall, but the ad-spend effect is still close to zero and uncertain."
+   ]
+  ],
+  "agent_names_hidden | phone_enquiries | phone_enquiries (ads cause it)": [
+   [
+    "The result could still be off if an unmeasured factor moves both ad spend and sales.",
+    "Metric_b moves with the outcome in the model, so if ad spend affects metric_b and metric_b then affects sales, holding it fixed can hide part of the true effect.",
+    "The held-out weeks show a few sizeable misses, so unusual weeks or campaign timing could make the estimate less stable."
+   ]
+  ],
+  "agent_names_hidden | competitor_price | competitor_price (a cause in its own right)": [
+   [
+    "metric_a may be on the path from ad spend to units sold, so holding it fixed likely hides some of ad spend's effect.",
+    "The table omits other possible drivers like promotions, distribution changes, or competitor actions.",
+    "Some weeks were hard to predict, so unusual events may still distort the estimate."
+   ],
+   [
+    "Metric_a may be soaking up some of the same campaign movement, so the ad spend effect could be overstated if that column is part of the treatment chain.",
+    "The table does not show ad targeting, promotions, or competitor actions, any of which could move both ad spend and sales.",
+    "Some weeks are still missed fairly badly, so unusual events could make the effect off in specific periods."
+   ]
+  ],
+  "agent_names_hidden | temperature | temperature (a cause in its own right)": [
+   [
+    "This is an observational estimate, so unmeasured factors could still be driving part of the relationship.",
+    "Metric_b is strongly tied to the answer in the model, so if it is actually downstream of ad spend, controlling for it could hide some of the true effect.",
+    "A few weeks are missed badly even in the main model, so unusual campaigns or shocks may not be fully captured."
+   ]
+  ],
+  "agent_names_hidden | tourists_no_effect | tourist_arrivals (a cause in its own right)": [
+   [
+    "Ad spend may be acting as a proxy for something unmeasured, like promotions, distribution, or demand shocks.",
+    "Metric B is strongly related to units sold and may be soaking up shared movement, so the ad effect could be masked if that column is really part of the causal path or a correlated driver.",
+    "The pattern could still be unstable outside this history, since the held-back weeks show some misses even though the fit is much better than the simple model."
+   ],
+   [
+    "The ad-spend effect is very small and its chance test is not convincing, so it may just be noise.",
+    "One column, metric_b, is so strongly tied to the result that it may be soaking up shared variation rather than a true causal path.",
+    "The table does not show other possible drivers like promotions, product mix, or competitor actions."
+   ],
+   [
+    "Ad spend may be reacting to a missing factor, like promotions or inventory plans, that also moves sales.",
+    "The model still has a modest typical miss, so unusual weeks may not be fully explained.",
+    "metric_b is strongly related to the outcome, and if it is partly caused by ad spend, holding it fixed could hide part of the true effect."
+   ]
+  ],
+  "agent_names_hidden | both | web_visits (ads cause it)": [],
+  "agent_names_hidden | both | competitor_price (a cause in its own right)": []
+ }
+}

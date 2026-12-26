@@ -2,13 +2,14 @@
 
 Date: 2026-12-25 · Status: **accepted**
 
-This is the active plan. It replaces the sequencing in
+This is the active plan, with the agent and build order now in
+[`2026-12-25-agent-core.md`](./2026-12-25-agent-core.md) (replacing W4 and steps 3–7). It replaces the sequencing in
 [`2026-10-05-scaffold-vs-model.md`](./2026-10-05-scaffold-vs-model.md), and D3–D5 of
 [`2026-08-11-showcase-direction.md`](./2026-08-11-showcase-direction.md) once the work below
 reaches them. That file's audience, hosting and budget decisions (D1, D2, D6–D8) still hold.
 
-**Nothing in section 2 is built yet.** Today the loop can only describe past data: none of its
-16 tools changes an input and recomputes an outcome.
+**Section 2 describes the target, not what runs today.** Section 4 marks what is built. The agent
+loop itself can still only describe past data: none of its 16 tools simulates a change.
 
 ## 1. What we are building
 
@@ -105,15 +106,19 @@ and fourth questions. Its recorded predictions stay as written, and apply only t
 Each step is reviewed before the next starts.
 
 1. **Demo dataset.** Small sales data with known true effects, including one misleading link.
-2. **`simulate_scenario` tool.** Answers one price question offline, from the command line.
-3. **Competing models.** Several candidates, held-out checks, and a range that reflects their
-   disagreement.
-4. **The loop.** A what-if intent, the scenario read from the question, and the critic checking
-   for values outside the data's range and for confounding.
-5. **First study:** range coverage and false effects on generated data.
-6. **The app:** the answer screen with editable assumptions, then insights, scenario comparison
-   and the Studies page.
+   *Built 2026-12-25:* `scripts/build_sales_dataset.py` writes `demo/datasets/shop_sales.csv`.
+2. **First working screen.** `/what-if` opens the shop data, with sliders, a range, a weekly chart
+   and editable assumptions. One model, fitted with the time of year held fixed.
+   *Built 2026-12-25:* `agentic/simulation/`, `POST /v1/what-if/{dataset}/simulate`.
+3. **Ask in words.** The agent turns "what if we raise prices 10%?" into a scenario.
+4. **The loop.** Several competing models, a range that reflects their disagreement, and a critic
+   checking for confounding and for values outside the data. The trace shows its work.
+5. **Your own data.** CSV upload with the outcome and drivers found by the agent, automatic
+   insights, and saved scenarios.
+6. **Studies page,** starting with range coverage and false effects on generated data.
 7. **Retire the chat chain** (W4), rebuild the README around what works, and deploy.
+
+The product is the app. There is no command-line version.
 
 ## 5. Not doing
 

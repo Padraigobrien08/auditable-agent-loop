@@ -343,6 +343,23 @@ class Settings(BaseSettings):
 
     # Agentic investigation loop budgets. These bound one investigation; the loop's
     # deterministic safety caps (max iterations, consecutive failures) sit above them.
+    analyst_live_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the public what-if page start live investigations, which cost money. Needs an "
+            "OpenAI key and a price for the model (EDGAR_BACKEND_ANALYST_LIVE_ENABLED)."
+        ),
+    )
+    analyst_model: str = Field(default="gpt-5.4-mini", description="Model behind live investigations.")
+    analyst_max_cost_usd: float = Field(
+        default=0.15, gt=0, le=5, description="Spending limit for one investigation."
+    )
+    analyst_daily_cost_usd: float = Field(
+        default=1.0,
+        ge=0,
+        le=100,
+        description="Spending limit for all investigations in one UTC day, per API process.",
+    )
     agent_max_parallel_experiments: int = Field(
         default=1,
         ge=1,

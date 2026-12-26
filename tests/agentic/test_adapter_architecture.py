@@ -239,8 +239,28 @@ def test_general_schema_profiler_makes_no_edgar_assumptions() -> None:
     assert columns["ticker"].role is not ColumnRole.entity_id
     # revenue is generic 'real', NOT 'monetary'
     assert columns["revenue"].semantic_type is SemanticType.real
-    # '2023-Q1' style periods are NOT recognized as temporal by the general layer
-    assert columns["period"].role is not ColumnRole.time_index
+    # '2023-Q1' is a calendar format, not EDGAR vocabulary, so it needs no hint
+    assert columns["period"].role is ColumnRole.time_index
+
+
+@pytest.mark.parametrize(
+    "values",
+    [["2023-01-02", "2023-01-09"], ["2023-01", "2023-02"], ["2023-Q1", "2023-Q2"], ["2023-W01", "2023-W02"]],
+)
+def test_year_first_text_dates_are_the_time_column(values: list[str]) -> None:
+    frame = pd.DataFrame({"when": values, "x": [1.0, 2.0]})
+    column = SchemaProfiler().profile(InMemoryMaterializer(frame=frame).materialize())[0]
+    assert column.role is ColumnRole.time_index
+
+
+@pytest.mark.parametrize(
+    "values",
+    [["03/04/2023", "04/04/2023"], ["2023-13", "2023-14"], ["2023-1001", "2023-1002"], ["2023-01-02", "late"]],
+)
+def test_ambiguous_or_partial_dates_are_not_guessed(values: list[str]) -> None:
+    frame = pd.DataFrame({"when": values, "x": [1.0, 2.0]})
+    column = SchemaProfiler().profile(InMemoryMaterializer(frame=frame).materialize())[0]
+    assert column.role is not ColumnRole.time_index
 
 
 def test_edgar_hints_only_apply_through_the_adapter() -> None:

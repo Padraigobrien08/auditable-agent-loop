@@ -34,6 +34,11 @@ from .materialize import MaterializedDataset
 _CATEGORICAL_MAX_DISTINCT = 20
 _CATEGORICAL_MAX_RATIO = 0.5
 
+# Text dates we accept: 2023-01-02 (with or without a time), 2023-01, 2023-Q1, 2023-W05.
+# Only year-first forms. 03/04/2023 is ambiguous, and the tools order time columns as text,
+# which is correct for these forms and wrong for day-first or month-first ones.
+_DATE_TEXT = r"\d{4}-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01])(?:[T ]\d{2}:\d{2}.*)?)?|Q[1-4]|W(?:0[1-9]|[1-4]\d|5[0-3]))"
+
 
 # ---------------------------------------------------------------------------
 # Fingerprinting (deterministic content hash)
@@ -85,6 +90,9 @@ def _infer_semantic_type(series: pd.Series) -> SemanticType:
     n = len(non_null)
     if n == 0:
         return SemanticType.unknown
+    # Before the uniqueness check: one row per date would otherwise read as an identifier.
+    if non_null.astype(str).str.fullmatch(_DATE_TEXT).all():
+        return SemanticType.temporal
     distinct = int(non_null.nunique())
     ratio = distinct / n
     if n > 1 and ratio == 1.0:
