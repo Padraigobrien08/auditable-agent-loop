@@ -925,6 +925,65 @@
         "title": "ArtifactRef",
         "type": "object"
       },
+      "AskRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskRequest",
+        "type": "object"
+      },
+      "Assumption": {
+        "additionalProperties": false,
+        "description": "A judgement the answer rests on, which the data cannot settle and a person may correct.",
+        "properties": {
+          "column": {
+            "title": "Column",
+            "type": "string"
+          },
+          "if_switched": {
+            "description": "The headline if this one judgement were the other way round.",
+            "title": "If Switched",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verdict": {
+            "description": "``cannot_tell`` is treated as a separate cause.",
+            "enum": [
+              "caused_by_change",
+              "separate_cause",
+              "cannot_tell"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "column",
+          "verdict",
+          "if_switched"
+        ],
+        "title": "Assumption",
+        "type": "object"
+      },
       "AuthBootstrapBody": {
         "properties": {
           "display_name": {
@@ -2759,6 +2818,94 @@
         "title": "ExperimentItem",
         "type": "object"
       },
+      "Finding": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "changes": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Changes",
+            "type": "object"
+          },
+          "doubts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Doubts",
+            "type": "array"
+          },
+          "headline": {
+            "description": "Written by code from the numbers, never by the model.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "models_kept": {
+            "default": 0,
+            "title": "Models Kept",
+            "type": "integer"
+          },
+          "models_tried": {
+            "default": 0,
+            "title": "Models Tried",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outcomes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OutcomeRange"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "answered",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "would_settle_it": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Settle It"
+          }
+        },
+        "required": [
+          "status",
+          "headline"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
       "GuestSessionResponse": {
         "description": "Bearer token plus the demo workspace the guest was dropped into.",
         "properties": {
@@ -4415,6 +4562,51 @@
         "title": "OrchestrationIntent",
         "type": "string"
       },
+      "OutcomeRange": {
+        "additionalProperties": false,
+        "description": "Fractional change in one outcome: 0.08 is +8%.",
+        "properties": {
+          "basis": {
+            "description": "``exact`` when it follows from another outcome by arithmetic.",
+            "enum": [
+              "estimated",
+              "exact"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "clear": {
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "low",
+          "high",
+          "clear",
+          "basis"
+        ],
+        "title": "OutcomeRange",
+        "type": "object"
+      },
       "PlanTemplateId": {
         "description": "Named plan templates (planner \u2192 MCP shape + reporting contract).\n\nEach template maps to one execution profile: granular steps vs single ``run_pipeline``.",
         "enum": [
@@ -5058,6 +5250,49 @@
           "same_dataset"
         ],
         "title": "ReplayResponse",
+        "type": "object"
+      },
+      "ReviseRequest": {
+        "additionalProperties": false,
+        "description": "A person's corrections to the judgements an answer rests on.",
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "exclusiveMinimum": -1.0,
+              "maximum": 10.0,
+              "type": "number"
+            },
+            "description": "Fractional change by column: 1.0 doubles it.",
+            "maxProperties": 5,
+            "minProperties": 1,
+            "title": "Changes",
+            "type": "object"
+          },
+          "outcome": {
+            "maxLength": 100,
+            "title": "Outcome",
+            "type": "string"
+          },
+          "verdicts": {
+            "additionalProperties": {
+              "enum": [
+                "caused_by_change",
+                "separate_cause",
+                "cannot_tell"
+              ],
+              "type": "string"
+            },
+            "default": {},
+            "maxProperties": 20,
+            "title": "Verdicts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "outcome",
+          "changes"
+        ],
+        "title": "ReviseRequest",
         "type": "object"
       },
       "RunEnqueueOverrides": {
@@ -6013,6 +6248,355 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WhatIfDriver": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "change": {
+            "title": "Change",
+            "type": "number"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/WhatIfEffect"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_change": {
+            "title": "Max Change",
+            "type": "number"
+          },
+          "min_change": {
+            "title": "Min Change",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "observed_max": {
+            "title": "Observed Max",
+            "type": "number"
+          },
+          "observed_min": {
+            "title": "Observed Min",
+            "type": "number"
+          },
+          "periods_outside_data": {
+            "title": "Periods Outside Data",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "change",
+          "min_change",
+          "max_change",
+          "before",
+          "after",
+          "observed_min",
+          "observed_max",
+          "periods_outside_data",
+          "effect"
+        ],
+        "title": "WhatIfDriver",
+        "type": "object"
+      },
+      "WhatIfEffect": {
+        "properties": {
+          "estimated_value": {
+            "title": "Estimated Value",
+            "type": "number"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "ignoring_season_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignoring Season Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the effect is the user's assumption.",
+            "title": "Low"
+          },
+          "reference_change": {
+            "title": "Reference Change",
+            "type": "number"
+          },
+          "source": {
+            "enum": [
+              "estimated",
+              "assumed"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "reference_change",
+          "value",
+          "low",
+          "high",
+          "estimated_value",
+          "ignoring_season_value"
+        ],
+        "title": "WhatIfEffect",
+        "type": "object"
+      },
+      "WhatIfIdentity": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rows_checked": {
+            "title": "Rows Checked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "rows_checked"
+        ],
+        "title": "WhatIfIdentity",
+        "type": "object"
+      },
+      "WhatIfOutcome": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "format": {
+            "enum": [
+              "currency",
+              "count"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "format",
+          "before",
+          "after",
+          "low",
+          "high"
+        ],
+        "title": "WhatIfOutcome",
+        "type": "object"
+      },
+      "WhatIfPoint": {
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "time",
+          "actual",
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "WhatIfPoint",
+        "type": "object"
+      },
+      "WhatIfRequest": {
+        "additionalProperties": false,
+        "description": "Changes are fractions: ``{\"price\": 0.1}`` raises every price by 10%.",
+        "properties": {
+          "assumptions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "The user's own effect for a driver, replacing the estimate: the fractional change in the outcome when the driver moves by its ``reference_change``.",
+            "maxProperties": 20,
+            "title": "Assumptions",
+            "type": "object"
+          },
+          "changes": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "maxProperties": 20,
+            "title": "Changes",
+            "type": "object"
+          }
+        },
+        "title": "WhatIfRequest",
+        "type": "object"
+      },
+      "WhatIfResponse": {
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfDriver"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/WhatIfIdentity"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "periods_replayed": {
+            "title": "Periods Replayed",
+            "type": "integer"
+          },
+          "range_level": {
+            "title": "Range Level",
+            "type": "number"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhatIfSeason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "series_outcome": {
+            "title": "Series Outcome",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "title",
+          "rows",
+          "periods_replayed",
+          "range_level",
+          "drivers",
+          "outcomes",
+          "identity",
+          "season",
+          "series_outcome",
+          "series"
+        ],
+        "title": "WhatIfResponse",
+        "type": "object"
+      },
+      "WhatIfSeason": {
+        "properties": {
+          "lift": {
+            "title": "Lift",
+            "type": "number"
+          },
+          "peak_month": {
+            "title": "Peak Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "peak_month",
+          "lift"
+        ],
+        "title": "WhatIfSeason",
         "type": "object"
       },
       "WorkerHealthResponse": {
@@ -9208,6 +9792,158 @@
         "summary": "Get Run Trace Summary",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/v1/what-if/{dataset}/ask": {
+      "post": {
+        "description": "Investigate a question. Streams one JSON event per line, as each step finishes.",
+        "operationId": "ask_what_if_v1_what_if__dataset__ask_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask What If",
+        "tags": [
+          "what-if"
+        ]
+      }
+    },
+    "/v1/what-if/{dataset}/revise": {
+      "post": {
+        "description": "Answer again after a person corrects what the answer assumed. No model is called.",
+        "operationId": "revise_what_if_v1_what_if__dataset__revise_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Finding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise What If",
+        "tags": [
+          "what-if"
+        ]
+      }
+    },
+    "/v1/what-if/{dataset}/simulate": {
+      "post": {
+        "description": "Replay the dataset's latest periods with some drivers changed.",
+        "operationId": "simulate_what_if_v1_what_if__dataset__simulate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate What If",
+        "tags": [
+          "what-if"
         ]
       }
     },

@@ -18,6 +18,9 @@ export function SiteHeader({ user }: Props) {
           <span className="text-[1rem] font-semibold tracking-[-0.04em] text-[var(--foreground)]">{PRODUCT_NAME}</span>
         </Link>
         <div className="flex items-center gap-3 text-xs">
+          <Link href="/what-if" className="px-2 py-2 font-medium text-[var(--foreground)] hover:underline">
+            What if
+          </Link>
           {user ? (
             <>
               <InvestigationsNavLink />

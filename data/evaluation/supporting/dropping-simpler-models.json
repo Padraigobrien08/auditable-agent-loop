@@ -1,0 +1,30 @@
+[
+ {
+  "path": "ads, then ads and season",
+  "rule": "without the rule",
+  "shops": 100,
+  "average_answer_percent": 15.0,
+  "more_than_5_points_off_percent": 63
+ },
+ {
+  "path": "ads, then ads and season",
+  "rule": "with the rule",
+  "shops": 100,
+  "average_answer_percent": 10.1,
+  "more_than_5_points_off_percent": 24
+ },
+ {
+  "path": "the same, then price",
+  "rule": "without the rule",
+  "shops": 100,
+  "average_answer_percent": 8.0,
+  "more_than_5_points_off_percent": 0
+ },
+ {
+  "path": "the same, then price",
+  "rule": "with the rule",
+  "shops": 100,
+  "average_answer_percent": 8.0,
+  "more_than_5_points_off_percent": 0
+ }
+]

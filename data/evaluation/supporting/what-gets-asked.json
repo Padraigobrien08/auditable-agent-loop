@@ -1,0 +1,18 @@
+{
+ "ads cause it": {
+  "columns": 120,
+  "asked_about": 118
+ },
+ "price": {
+  "columns": 240,
+  "asked_about": 117
+ },
+ "unrelated": {
+  "columns": 240,
+  "asked_about": 46
+ },
+ "a separate cause": {
+  "columns": 120,
+  "asked_about": 120
+ }
+}
