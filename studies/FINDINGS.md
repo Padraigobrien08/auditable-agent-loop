@@ -181,7 +181,7 @@ call.
 | 2 | Claude, after 16 practice runs: the agent does little better than code only | Right |
 | 2 | Padraig: none recorded before the run | |
 | 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | not run |
-| 3 | Padraig: | |
+| 3 | Padraig: none recorded before the run | |
 
 ## Cost so far
 

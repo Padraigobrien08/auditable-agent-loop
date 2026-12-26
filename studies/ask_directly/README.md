@@ -1,6 +1,6 @@
 # Study 3: does asking directly work?
 
-Status: **draft**. Built, and not run with a real model. The design is not frozen.
+Status: **design frozen 2026-12-26**, before any shop from seed 2000 was generated.
 
 **Question.** In [study 2](../agent_on_top/README.md) the agent could leave out a column that ads cause,
 and almost never did. Now code asks about every column that moves with ads, and the agent must say of
@@ -24,7 +24,7 @@ Code asked about 118 of the 120 columns that ads cause, and all 120 separate cau
 price in 117 of 240 shops and the unrelated column in 46, because they happened to move with ads. Saying
 that ads cause the price is a new way to go wrong.
 
-## Proposed design, not frozen
+## Design
 
 - **Shops**: 20 of each of the eight kinds, 160 in total, seeds 2000 to 2019.
 - **Compared**: the agent, code only, saying ads cause everything, and the ideal.
@@ -37,8 +37,14 @@ that ads cause the price is a new way to go wrong.
   95% range above zero.
 - **Also reported, with no rule**: how often each sort of column was judged correctly.
 - **Failed runs** are retried up to twice, then graded unhelpful.
-- **Estimated cost**: about $1.50 for 240 runs and a small practice run. Study 2 cost $0.005 a run, and
-  this adds one question to each.
+- **Cost**: at most $3 including practice. If that stops it early, only complete sets of eight count.
+
+### Practice before freezing
+
+One shop of each kind (seed 0), names shown and hidden: 16 runs, $0.12, in
+`data/evaluation/ask_directly/practice-models/`. With names shown, the agent judged 3 of the 4 columns
+that ads cause correctly and could not tell on the other. With names hidden it also said that ads cause
+3 of the 4, and wrongly said so of one separate cause. The agent and the design were left as they were.
 
 ## Limits
 
@@ -51,6 +57,6 @@ that ads cause the price is a new way to go wrong.
 
     python3 -m studies.agent_on_top.run_policies --first-seed 2000 --seeds 20 --out <folder>/policies.jsonl
     python3 -m studies.agent_on_top.run_models --first-seed 2000 --seeds 20 --hidden-seeds 10 \
-        --out <folder> --limit-usd <limit> --env-file <file>
+        --out <folder> --limit-usd 2.88 --env-file <file>
     python3 -m studies.agent_on_top.analyse <folder>
     python3 -m studies.ask_directly.judgements <folder>
