@@ -39,6 +39,7 @@ rows, because leaving years out and holding a third back both use them up.
 
 1. A few real runs, to see what the agent picks. *Done 2026-12-27:* nothing was kept, and there was almost
    nothing to find (F33, F34).
-2. A second dataset where effects are known to differ between rows.
+2. A second dataset where effects are known to differ between rows. *Checked 2026-12-27:* hourly bike rides
+   in Washington DC have plenty to find (F35). The loop handles only monthly data so far.
 3. A study: does the agent choose better experiments than a script that tries them all?
 4. The target from a person's question, and several agents trying different next steps side by side.

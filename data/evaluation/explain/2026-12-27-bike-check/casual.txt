@@ -1,0 +1,28 @@
+casual: average 29 an hour, 2011-01-01 to 2012-05-01
+typical miss 36.9 from hour and month alone, 32.6 with the plain regression
+round 1: 9 of 79 pass
+  split workday hour_of_day: p=0.00000, 32.6 to 28.3
+  together temperature workday: p=0.04356, 32.6 to 31.0
+  split temperature hour_of_day: p=0.00000, 32.6 to 31.7
+  split humidity temperature: p=0.00429, 32.6 to 32.1
+  together humidity workday: p=0.00082, 32.6 to 32.1
+  delay temperature 1: p=0.00210, 32.6 to 32.3
+round 2: 7 of 78 pass
+  split temperature hour_of_day: p=0.00000, 28.3 to 27.2
+  split humidity temperature: p=0.00020, 28.3 to 27.8
+  delay temperature 1: p=0.00113, 28.3 to 27.9
+  delay humidity 1: p=0.00001, 28.3 to 27.9
+  delay humidity 2: p=0.04224, 28.4 to 28.1
+  split temperature humidity: p=0.01579, 28.3 to 28.2
+round 3: 9 of 77 pass
+  split temperature days_open: p=0.00861, 27.2 to 26.2
+  delay temperature 1: p=0.02353, 27.2 to 26.8
+  delay humidity 1: p=0.00044, 27.2 to 26.8
+  split humidity temperature: p=0.02487, 27.2 to 26.9
+  split wet days_open: p=0.04867, 27.2 to 26.9
+  split wind days_open: p=0.03166, 27.2 to 27.0
+round 4: 4 of 76 pass
+  split humidity temperature: p=0.00954, 26.2 to 26.0
+  delay humidity 1: p=0.00022, 26.3 to 26.0
+  delay humidity 6: p=0.03492, 26.3 to 26.1
+  delay wet 1: p=0.02409, 26.3 to 26.2

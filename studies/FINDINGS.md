@@ -335,6 +335,15 @@ temperature, the column being explained.
   a real model.
 - **Do not claim**: that the hint caused the choices. We did not run it without.
 
+### F35. Bike rides by the hour have a lot below the surface, and by the day almost nothing
+*Observed, no model, 2026-12-27.* For all rides, 10 of 79 possible first experiments pass on hourly rows, and
+more pass after each step. The best lets the effect of a working day differ by hour, and cuts the typical miss
+from 90 to 73 rides. On daily rows 1 of 127 passes. At 8 in the morning registered riders take 373 bikes an
+hour on working days and 67 on other days. At noon it is 130 and 194. A daily total hides that.
+- **Source**: `data/evaluation/explain/2026-12-27-bike-check/`
+- **Do not claim**: exact chances for the hourly rows. The test looks 24 rows back, which is only a day.
+- **For the write-up**: averaging can hide the very thing you are looking for.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
