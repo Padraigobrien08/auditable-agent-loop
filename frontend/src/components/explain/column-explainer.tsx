@@ -28,9 +28,12 @@ function title(step: InvestigationEvent): string {
   if (step.tool === "regression") return "Started with a simple regression";
   if (step.tool === "look") return "Looked again at what it misses";
   if (step.tool === "conclude") return "Summed up";
-  if (step.tool === "search") return "Tried every experiment";
+  if (step.tool === "search") return "Tried every simple change";
+  if (step.tool === "look_at") return "Took a closer look";
+  if (step.tool === "stop") return "Decided to stop";
   if (step.tool === "explain_results") return "What do the results mean?";
   if (step.tool === "name_events") return "What happened in the periods it got most wrong?";
+  if (step.tool === "make_column" && !step.ok) return "Tried to make a new column";
   const change = step.result.change as string | undefined;
   return change ? `Tried: ${change}` : "Tried an experiment";
 }
@@ -38,7 +41,7 @@ function title(step: InvestigationEvent): string {
 function Lines({ heading, lines }: Readonly<{ heading: string; lines: string[] }>) {
   return lines.length ? (
     <div className="mt-2">
-      <p className="text-[var(--muted)]">{heading}</p>
+      {heading ? <p className="text-[var(--muted)]">{heading}</p> : null}
       <ul>
         {lines.map((line) => (
           <li key={line}>{line}</li>
@@ -68,6 +71,12 @@ function Step({ step }: Readonly<{ step: InvestigationEvent }>) {
         {step.ok ? "" : "Not used: "}
         {step.summary}
       </p>
+      {step.tool === "look_at" && step.ok ? (
+        <details className="mt-2 text-[13px]">
+          <summary className="cursor-pointer underline underline-offset-4">What it saw</summary>
+          <Lines heading="" lines={(step.result.rows ?? []) as string[]} />
+        </details>
+      ) : null}
       {shows ? (
         <details className="mt-2 text-[13px]">
           <summary className="cursor-pointer underline underline-offset-4">What it says and where it misses</summary>

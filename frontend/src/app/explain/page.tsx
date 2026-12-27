@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Explain",
-  description: "Code tries every experiment on one column. An agent says what the results mean.",
+  description: "An agent investigates one column its own way. Code checks everything it finds.",
 };
 
 const EXAMPLES = {
@@ -49,8 +49,8 @@ export default async function ExplainPage({ searchParams }: Readonly<{ searchPar
       </nav>
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{example.title}</h1>
       <p className="mb-6 mt-4 max-w-[65ch] text-[var(--muted)]">
-        {example.data} Then code tries every experiment it can and keeps only what clearly predicts better. An agent says
-        what the results mean and what happened on the days or years that don’t fit. The last third of the data is kept back for a final test.
+        {example.data} Then an agent decides what to look into: it can study a day or year closely, make new columns from what it
+        knows, or let code search. Code keeps only what clearly predicts better, and gets stricter with every try. The last third of the data is kept back for a final test.
         {example.credit ? (
           <>
             {" "}

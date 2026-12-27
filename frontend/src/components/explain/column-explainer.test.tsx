@@ -51,6 +51,17 @@ it("shows each experiment as it happens, with the agent’s reason, and says whe
   expect(screen.getByRole("alert").textContent).toMatch(/broke off/);
 });
 
+it("shows a closer look and a column the agent made", async () => {
+  const LOOKED = { ...base, seq: 1, kind: "step", by: "agent", tool: "look_at", why: "Why so low?", summary: "Monday: 50 fewer than expected.", result: { rows: ["8 am: 3, expected 53."] } };
+  const MADE = { ...base, seq: 2, kind: "step", by: "agent", tool: "make_column", summary: "Kept: clearly better.", result: { kept: true, change: "a new column, “stormy”: wind from 35 to 60 km/h and in rain" } };
+  await run([LOOKED, MADE, { ...MADE, seq: 3, ok: false, result: {}, summary: "Use wider limits." }]);
+  const steps = within(screen.getByRole("region", { name: "Experiments" }));
+  expect(steps.getByText("Took a closer look")).toBeTruthy();
+  expect(steps.getByText("8 am: 3, expected 53.")).toBeTruthy();
+  expect(steps.getByText(/Tried: a new column, “stormy”: wind from 35/)).toBeTruthy();
+  expect(steps.getByText("Tried to make a new column")).toBeTruthy();
+});
+
 it("marks everything the agent only thinks as unchecked", async () => {
   await run([ANSWER]);
   const text = screen.getByRole("region", { name: "Answer" }).textContent;

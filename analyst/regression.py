@@ -185,14 +185,20 @@ class Regression:
         after = spec.plus(change)
         return all(self.compare(after.without(c), after).better for c in (change.column, change.by) if c in spec.columns)
 
-    def best(self, spec: Spec) -> tuple[int, list[tuple[Change, Verdict]]]:
+    def on(self, frame: pd.DataFrame) -> Regression:
+        """The same regression with new columns in the table. What is already worked out is kept."""
+        new = Regression(frame, self.target, self.explored, self.every)
+        new._known_fits, new._known_predictions = self._known_fits, self._known_predictions
+        return new
+
+    def best(self, spec: Spec, allowed: float = 0.05) -> tuple[int, list[tuple[Change, Verdict]]]:
         """
         Try every experiment. Returns how many that was, and those that clearly help, best first.
 
         The more that are tried, the more pass by luck, so each must pass a stricter test (Bonferroni's).
         """
         tried = [(change, self.compare(spec, spec.plus(change))) for change in self.experiments(spec)]
-        clear = [(c, v) for c, v in tried if v.p * len(tried) < 0.05 and self.needed(spec, c)]
+        clear = [(c, v) for c, v in tried if v.p * len(tried) < allowed and self.needed(spec, c)]
         return len(tried), sorted(clear, key=lambda t: t[1].after)
 
     def misses(self, spec: Spec) -> pd.Series:

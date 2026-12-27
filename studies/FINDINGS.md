@@ -412,6 +412,28 @@ the first month; the new one guesses an average month. On climate no verdict cha
 bikes 7 of 86 near the line did. On the days the five practice agents used, the full search now goes 81, 64, 58
 and stops. So F35 to F38 used the old fit, and their numbers differ from today's by a ride or two.
 
+### F43. A made-up column can find what a full search cannot, if its limits are right
+*Measured on made-up data, 150 tables, 2026-12-27.* The agent can now make its own yes or no columns, such as
+"wind above 35 and raining". A real effect was planted that needs two limits at once.
+
+| Tried | Found |
+|---|---|
+| Code's full search | 0% |
+| A column with the right limits, as the 1st try | 70% |
+| The same column, as the 8th try | 23% |
+| A column with rough limits, as the 1st try | 1% |
+
+- **For the write-up**: this is something an agent could add that a search of simple changes can't. It has to be
+  close to right, and early. Whether a real model is, we have not tested.
+- **Limits**: one kind of effect, of one size.
+- **Source**: `python3 -m studies.supporting.made_up_columns`
+
+### F44. The rising bar held against two gullible stand-ins
+*Measured on made-up data with nothing to find, 150 tables each, 2026-12-27.* A stand-in that makes columns to fit
+the worst years never got one kept in 12 tries a table. One that secretly tries 300 limits and submits the best
+got one kept in 1 table of 150, and it did not hold up later. A real agent is told a result only when
+the try is counted, so the second is worse than it could be.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

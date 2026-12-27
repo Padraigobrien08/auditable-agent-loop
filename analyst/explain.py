@@ -21,7 +21,7 @@ from .events import Claim, Event, Explanation, OddPeriod
 from .insights import Table, _span, _start
 from .investigator import Budget, Model, ModelUnavailable
 from .patterns import IdeaError, just_a_trend, swing
-from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, Every, Regression, Spec
+from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, Every, Regression, Spec, Verdict
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
@@ -51,7 +51,7 @@ together, not what causes what. Do not state a number unless a tool gave it to y
 
 
 Chooser = Literal["code", "agent"]
-_WHO: dict[Chooser, str] = {
+_WHO: dict[str, str] = {
     "code": "Code tries every experiment. You say what the results mean and what happened in odd periods.",
     "agent": "You choose what to try next.",
 }
@@ -61,12 +61,16 @@ def explain(table: Table, target: str, budget: Budget, model: Model, chooser: Ch
     """Yield each step as it finishes. The last event is an ``explanation``."""
     if target not in table.columns:
         raise IdeaError(f"There is no column called {target}.")
-    for seq, event in enumerate(_Explainer(table, target, budget.max_cost_usd, model, chooser).run(), 1):
+    for seq, event in enumerate(_Explainer(
+        table, target, budget.max_cost_usd, model, chooser, _PROMPT.format(every=table.every, stretches=_STRETCHES[table.every], who=_WHO[chooser]),
+    ).run(), 1):
         yield event.model_copy(update={"seq": seq})
 
 
 class _Explainer(Conversation):
-    def __init__(self, table: Table, target: str, limit: float, model: Model, chooser: Chooser) -> None:
+    prompt_version = PROMPT_VERSION
+
+    def __init__(self, table: Table, target: str, limit: float, model: Model, chooser: str, prompt: str) -> None:
         self._table, self._target, self._chooser = table, target, chooser
         self._regression = Regression(table.frame, target, len(table.explored), table.every)
         self._spec = Spec(tuple(c for c in table.columns if c != target))
@@ -75,16 +79,18 @@ class _Explainer(Conversation):
         self._experiments = 0
         self._odd: list[OddPeriod] = []
         self._meanings: dict[str, str] = {}
+        #: Columns the agent has made, and what each is in words.
+        self._made: dict[str, str] = {}
         self._explanation: str | None = None
         self._would_disprove: str | None = None
-        super().__init__("a1", _PROMPT.format(every=table.every, stretches=_STRETCHES[table.every], who=_WHO[chooser]), {
+        super().__init__("a1", prompt, {
             "period": _span(table.explored), "column_to_explain": target,
             "columns": {name: {"about": c.about, "unit": c.unit} for name, c in table.columns.items()},
         }, limit, model)
 
     def run(self) -> Iterator[Event]:
         yield self.step("start", by="code").model_copy(
-            update={"kind": "started", "arguments": {"prompt_version": PROMPT_VERSION, "target": self._target, "chooser": self._chooser}}
+            update={"kind": "started", "arguments": {"prompt_version": self.prompt_version, "target": self._target, "chooser": self._chooser}}
         )
         reached = True
         try:
@@ -93,13 +99,7 @@ class _Explainer(Conversation):
             reached = False
         yield self._start_event()
         try:
-            if self._chooser == "code":
-                if self._spec.columns:
-                    yield from self._search()
-                if reached:
-                    yield from self._ask_what_it_means()
-            elif reached and self._spec.columns:
-                yield from self._let_agent_choose()
+            yield from self._investigate(reached)
             if reached:
                 yield from self.require([_conclude_tool()], self._conclude)
         except ModelUnavailable:
@@ -109,6 +109,15 @@ class _Explainer(Conversation):
         yield self.step("answer", by="code").model_copy(
             update={"kind": "explanation", "tool": None, "explanation": self._answer()}
         )
+
+    def _investigate(self, reached: bool) -> Iterator[Event]:
+        if self._chooser == "code":
+            if self._spec.columns:
+                yield from self._search()
+            if reached:
+                yield from self._ask_what_it_means()
+        elif reached and self._spec.columns:
+            yield from self._let_agent_choose()
 
     def _let_agent_choose(self) -> Iterator[Event]:
         for _ in range(MOST_EXPERIMENTS):
@@ -122,22 +131,23 @@ class _Explainer(Conversation):
     def _search(self) -> Iterator[Event]:
         """Code tries every experiment, keeps the one that predicts best, and looks again."""
         for _ in range(MOST_EXPERIMENTS):
-            tried, clear = self._regression.best(self._spec)
-            self._experiments += tried
-            if not clear:
-                yield self.step("search", by="code", summary=(
-                    f"Tried {tried} experiments. None clearly helps, allowing for how many were tried."
-                ), result={"tried": tried, "kept": False})
+            summary, result = self._search_round()
+            yield self.step("search", by="code", summary=summary, result=result)
+            if not result["kept"]:
                 return
-            change, verdict = clear[0]
-            self._spec = self._spec.plus(change)
-            summary = (
-                f"Tried {tried} experiments. {len(clear)} clearly {'helps' if len(clear) == 1 else 'help'}, allowing for how many "
-                f"were tried. Kept the best: {self._describe(change)}. Typical miss {self._miss(verdict.before)} before, {self._miss(verdict.after)} after."
-            )
-            yield self.step("search", by="code", summary=summary, result={
-                "tried": tried, "kept": True, "change": self._describe(change),
-            })
+
+    def _search_round(self, allowed: float = _ALLOWED) -> tuple[str, dict[str, Any]]:
+        tried, clear = self._regression.best(self._spec, allowed)
+        self._experiments += tried
+        if not clear:
+            return f"Tried {tried} experiments. None clearly helps, allowing for how many were tried.", {"tried": tried, "kept": False}
+        change, verdict = clear[0]
+        self._spec = self._spec.plus(change)
+        return (
+            f"Tried {tried} experiments. {len(clear)} clearly {'helps' if len(clear) == 1 else 'help'}, allowing for how many "
+            f"were tried. Kept the best: {self._describe(change)}. Typical miss {self._miss(verdict.before)} before, {self._miss(verdict.after)} after.",
+            {"tried": tried, "kept": True, "change": self._describe(change)},
+        )
 
     def _ask_what_it_means(self) -> Iterator[Event]:
         if self._spec.changes:
@@ -155,6 +165,9 @@ class _Explainer(Conversation):
                 return "Said what each result means.", {"meanings": dict(self._meanings)}
 
             yield from self.require([_meaning_tool(list(kept))], explain_results)
+        yield from self._ask_what_happened()
+
+    def _ask_what_happened(self) -> Iterator[Event]:
         self._odd = self._odd_periods(_ASKED_ABOUT)
         days = {f"period_{n}": period for n, period in enumerate(self._odd, 1)}
         self.tell({"worst_misses": {name: f"{p.when}: {p.miss}. {p.seen}".strip() for name, p in days.items()}})
@@ -218,24 +231,29 @@ class _Explainer(Conversation):
             raise ToolError(f"You already tried that. Tried so far: {tried}. Choose something else.")
         changed = self._spec.plus(change)
         verdict = self._regression.compare(self._spec, changed)
+        kept = verdict.p < self._bar() and self._regression.needed(self._spec, change)
+        outcome = self._outcome(kept, verdict)
         self._tried.append(change)
         self._experiments += 1
-        kept = verdict.better and self._regression.needed(self._spec, change)
         if kept:
             self._spec = changed
+        return outcome, {"kept": kept, "change": self._describe(change)}
+
+    def _bar(self) -> float:
+        """How unlikely luck must be before the next change is kept."""
+        return _ALLOWED
+
+    def _outcome(self, kept: bool, verdict: Verdict) -> str:
         result = "Kept" if kept else "Not kept"
         if kept:
             comment = f"clearly better on {_STRETCHES[self._table.every]} left out of the fit"
-        elif verdict.better:
+        elif verdict.p < self._bar():
             comment = "it helps, but leaving the column out altogether predicts about as well"
         elif verdict.after < verdict.before:
             comment = "a little better, but no more than luck could do"
         else:
             comment = f"no better on {_STRETCHES[self._table.every]} left out of the fit"
-        return (
-            f"{result}: {comment}. Typical miss {self._miss(verdict.before)} before, {self._miss(verdict.after)} after.",
-            {"kept": kept, "change": self._describe(change)},
-        )
+        return f"{result}: {comment}. Typical miss {self._miss(verdict.before)} before, {self._miss(verdict.after)} after."
 
     def _conclude(self, name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         self._explanation = self.checked(arguments.get("explanation"))
@@ -330,7 +348,7 @@ class _Explainer(Conversation):
             ).strip()))
         for claim in claims:
             # A result that did not hold up means nothing, whatever the agent made of it.
-            claim.meaning = self._meanings.get(claim.headline) if claim.status == "held_up" else None
+            claim.meaning = (self._meanings.get(claim.headline) or None) if claim.status == "held_up" else None
         places = ["held_up", "could_not_check", "did_not_hold", "no_clear_sign"]
         claims.sort(key=lambda c: (places.index(c.status), c.about == "change"))
         held = {c.headline for c in claims if c.status == "held_up"}
@@ -344,7 +362,8 @@ class _Explainer(Conversation):
             if names else f"Nothing here clearly goes with {target}.",
             detail=f"On {_span(table.held_back)}, which the agent never saw, the typical miss is {self._miss(overall.after)}, "
             f"against {self._miss(overall.before)} from {_ALONE[self._table.every]}.",
-            claims=claims, left_out=[self._label(c) for c in self._left_out], experiments=self._experiments, odd_periods=self._odd, kept=len(kept),
+            claims=claims, left_out=[self._label(c) for c in self._left_out], experiments=self._experiments, odd_periods=self._odd,
+            kept=len(kept) + sum(c in self._made for c in spec.columns),
             explored=_span(table.explored), held_back=_span(table.held_back),
             explanation=self._explanation, would_disprove=self._would_disprove,
         )

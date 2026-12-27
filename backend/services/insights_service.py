@@ -8,14 +8,17 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Literal
 
 import pandas as pd
 
-from analyst import Budget, Column, Event, Table, explain, find_insights
-from analyst.explain import Chooser
+from analyst import Budget, Column, Event, Model, Table, explain, explore, find_insights
 from backend.config.settings import Settings
 from backend.services import analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
+
+#: Who decides what is tried: the agent, freely; code, which tries everything; or the agent, from a short list.
+Mode = Literal["free", "code", "agent"]
 
 _CLIMATE = {
     "temperature": Column("global temperature", "°C", "Global land and sea temperature against the 1951 to 1980 average"),
@@ -57,12 +60,14 @@ def start_search(slug: str, settings: Settings) -> Iterator[Event]:
     )
 
 
-def start_explaining(slug: str, target: str, chooser: Chooser, settings: Settings) -> Iterator[Event]:
+def start_explaining(slug: str, target: str, mode: Mode, settings: Settings) -> Iterator[Event]:
     """The same, for what goes with one column."""
     table = _table(slug)
     if target not in table.columns:
         raise DatasetNotFound(f"{slug}/{target}")
-    return analyst_service.run_live(
-        f"explain {target}", settings,
-        lambda model, limit: explain(table, target, Budget(max_cost_usd=limit), model, chooser),
-    )
+
+    def run(model: Model, limit: float) -> Iterator[Event]:
+        budget = Budget(max_cost_usd=limit)
+        return explore(table, target, budget, model) if mode == "free" else explain(table, target, budget, model, mode)
+
+    return analyst_service.run_live(f"explain {target}", settings, run)

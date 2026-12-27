@@ -7694,7 +7694,7 @@
     },
     "/v1/insights/{dataset}/explain/{target}": {
       "post": {
-        "description": "What goes with one column. Streams one JSON event per line, as each step finishes.\n\n``chooser`` is who picks the experiments: code, which tries them all, or the agent, which picks four.",
+        "description": "What goes with one column. Streams one JSON event per line, as each step finishes.\n\n``mode`` is who decides what is tried: the agent, freely; code, which tries everything; or the agent,\npicking four from a short list.",
         "operationId": "explain_column_v1_insights__dataset__explain__target__post",
         "parameters": [
           {
@@ -7717,15 +7717,16 @@
           },
           {
             "in": "query",
-            "name": "chooser",
+            "name": "mode",
             "required": false,
             "schema": {
-              "default": "code",
+              "default": "free",
               "enum": [
+                "free",
                 "code",
                 "agent"
               ],
-              "title": "Chooser",
+              "title": "Mode",
               "type": "string"
             }
           }
