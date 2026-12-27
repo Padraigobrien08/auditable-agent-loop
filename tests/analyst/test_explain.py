@@ -113,6 +113,7 @@ def test_changing_the_later_months_changes_no_experiment():
 
 @pytest.mark.parametrize(("bad", "complaint"), [
     (call("split", column="queues", by="heat"), "does not use queues"),
+    (call("split", column="sales", by=TIME_OF_YEAR), "what you are explaining. Choose from heat, rain, chess"),
     (call("together", column="heat", by="heat"), "two different columns"),
     (call("delay", column="rain", months=0), "already has that"),
     (call("delay", column="rain", months=40), "from 0 to 12"),
@@ -127,7 +128,9 @@ def test_unusable_experiments_are_refused_and_the_agent_asked_again(bad, complai
 
 def test_the_same_experiment_is_not_run_twice():
     events, answer = _run(Agent([WRONG, WRONG, DELAY, SPLIT, ALSO_WRONG]))
-    assert [e.summary for e in events if not e.ok] == ["You already tried that. Choose something else."]
+    assert [e.summary for e in events if not e.ok] == [
+        "You already tried that. Tried so far: the effect of chess is a curve, not a straight line. Choose something else."
+    ]
     assert answer.experiments == 4
 
 

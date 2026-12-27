@@ -24,7 +24,7 @@ from .regression import LONGEST_DELAY, TIME_OF_YEAR, Change, Regression, Spec
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 MOST_EXPERIMENTS = 4
 _ALLOWED = 0.05
 _WORST_PERIODS = 3
@@ -125,8 +125,11 @@ class _Explainer(Conversation):
             )
         except (TypeError, ValueError) as exc:
             raise ToolError("months must be a whole number.") from exc
+        if self._target in (change.column, change.by):
+            raise ToolError(f"{self._target} is what you are explaining. Choose from {', '.join(self._spec.columns)}.")
         if change in self._tried:
-            raise ToolError("You already tried that. Choose something else.")
+            tried = "; ".join(self._describe(c) for c in self._tried)
+            raise ToolError(f"You already tried that. Tried so far: {tried}. Choose something else.")
         changed = self._spec.plus(change)
         verdict = self._regression.compare(self._spec, changed)
         self._tried.append(change)
@@ -168,7 +171,6 @@ class _Explainer(Conversation):
         shown = {
             "says": [f"{self._headline(c)} {self._size(c)}" for c in self._spec.columns],
             "worst_periods": self._worst_periods(misses),
-            "typical_miss_when": self._by_group(misses),
         }
         self.tell({"regression_now": summary, **shown})
         return self.step(name, by="code", why=why, summary=summary, result=shown)
@@ -184,16 +186,6 @@ class _Explainer(Conversation):
             f"{year}: {self._amount(abs(yearly[year]))} {'higher' if yearly[year] > 0 else 'lower'} than the regression says"
             for year in worst
         ]
-
-    def _by_group(self, misses: pd.Series) -> dict[str, str]:
-        groups = {}
-        known = self._table.explored.index.isin(misses.index)
-        for by in (TIME_OF_YEAR, *self._spec.columns):
-            high = self._regression.high(self._spec, by)[: len(known)][known]
-            first, second = self._group_names(by)
-            groups[first] = self._miss(_typical(misses[high]))
-            groups[second] = self._miss(_typical(misses[~high]))
-        return groups
 
     # --- the later months ---------------------------------------------------------------
 

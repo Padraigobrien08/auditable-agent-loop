@@ -317,6 +317,24 @@ later years, which we saw while building. We left the test as it was.
 - **Repeat**: `python3 -m pytest tests/test_insights_api.py -k temperature`
 - **Do not claim**: that this shows CO2 warms the world. Anything that rises smoothly would fit as well.
 
+### F33. On climate data there was nothing deeper to find, and the agent could not know that
+*Observed, five real runs, 2026-12-27.* The agent chose 20 experiments and none was kept. Code then tried all
+74 possible first ones and 2 passed, which is about what luck gives. So these runs cannot say whether the
+agent chooses well.
+- **Source**: `data/evaluation/explain/2026-12-27-climate-first-runs/`
+- **Repeat**: `python3 -m studies.supporting.anything_to_find`
+- **For the write-up**: before judging what an agent finds, check what there is to find.
+
+### F34. The agent chased the one hint that code gave it
+*Observed, the same five runs.* We listed the typical miss for groups of months, and November to April was a
+little worse (0.142 against 0.126 °C). Half of the experiments, 10 of 20, then split an effect by time of
+year. But a bigger miss does not mean an effect differs. Nobody tried El Niño's known delay of 2 to 5 months:
+all three delays tried were 1 month. In all five runs the first answer was refused, because it chose
+temperature, the column being explained.
+- **Change**: the list of groups is gone, and a refusal says which columns can be chosen. Not yet tried with
+  a real model.
+- **Do not claim**: that the hint caused the choices. We did not run it without.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -344,7 +362,8 @@ later years, which we saw while building. We left the test as it was.
 | Insights, one agent a pattern | 5 | $0.07 |
 | Study 4, first practice | 20 | $0.22 |
 | Study 4, second practice | 20 | $0.24 |
-| **Total** | **950** | **$6.48** (from unrounded figures) |
+| Explain, first runs | 5 | $0.06 |
+| **Total** | **955** | **$6.54** (from unrounded figures) |
 
 ## For the write-up
 
