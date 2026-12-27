@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Insights",
-  description: "An agent looks for patterns in public climate records, and code checks each one.",
+  description: "Code finds patterns in public climate records, and an agent investigates each one.",
 };
 
 export default function InsightsPage() {
@@ -15,8 +15,8 @@ export default function InsightsPage() {
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">What’s in this data?</h1>
       <p className="mb-6 mt-4 max-w-[65ch] text-[var(--muted)]">
         Monthly NASA and NOAA records from 1960 to 2025: global temperature, CO2, El Niño, the Pacific pattern and how
-        clear the air is. An agent thinks of ideas and code tests them. The last third of the data is kept back to
-        catch the ones that only worked by luck.
+        clear the air is. Code tests every simple pattern. Then an agent investigates each one it finds: what else could
+        be behind it, and what would explain it. The last third of the data is kept back for a final test.
       </p>
       <InsightSearch dataset="climate" />
     </div>

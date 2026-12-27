@@ -23,6 +23,9 @@ from agentic.simulation.drivers import t_critical
 #: Columns this well described by a smooth line over time cannot be told apart from time itself.
 _JUST_A_TREND = 0.98
 _FEWEST_MONTHS = 120
+#: "Recent" for the order of two columns: this many months back.
+_RECENT = 6
+_ALIKE_FOR = 24
 
 Outcome = Literal["yes", "no", "cannot_tell"]
 
@@ -100,6 +103,32 @@ def link(table: pd.DataFrame, first: str, second: str, delay: int, allowing_for:
     freedom = max(1.0, _independent_months(x, y) - 2)
     p = _two_sided(seen * math.sqrt(freedom / (1 - seen**2)), round(freedom))
     return Test("yes" if p < 0.05 else "no", p, seen * float(np.nanstd(y)))
+
+
+def order(table: pd.DataFrame, first: str, second: str) -> Test:
+    """Does ``first`` come before ``second``? "yes" if so, "no" if neither clearly does.
+
+    Two smooth columns that move together match at every delay in both orders, so a link at a delay
+    says nothing about order. This compares how well each one matches the other's recent past.
+    ``size`` is negative when ``second`` comes first.
+    """
+    terms = _smooth_terms(_months(table))
+    x, y = (_leftover(table[c].to_numpy(float), terms) for c in (first, second))
+    x, y = x / np.nanstd(x), y / np.nanstd(y)
+
+    def recent(v: np.ndarray) -> np.ndarray:
+        return np.mean([np.concatenate([np.full(k, np.nan), v[:-k]]) for k in range(1, _RECENT + 1)], axis=0)
+
+    forward, backward = y * recent(x), x * recent(y)
+    lead = forward - backward
+    lead = lead[~np.isnan(lead)] * np.sign(np.nanmean(forward + backward))
+    middle = lead - lead.mean()
+    # Newey and West's error for an average of months that are alike.
+    spread = float(middle @ middle) / len(lead)
+    for k in range(1, _ALIKE_FOR):
+        spread += 2 * (1 - k / _ALIKE_FOR) * float(middle[k:] @ middle[:-k]) / len(lead)
+    p = _two_sided(float(lead.mean()) / math.sqrt(max(spread, 1e-12) / len(lead)), len(lead) - 1)
+    return Test("yes" if p < 0.05 and lead.mean() > 0 else "no", p, float(lead.mean()))
 
 
 def season(table: pd.DataFrame, column: str, peak: int) -> Test:

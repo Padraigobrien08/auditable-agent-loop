@@ -11,25 +11,39 @@ depends on what was just found, and on knowing what the columns mean.
 
 ## How it works
 
-1. The agent proposes an idea: a link, a yearly high point, or a trend.
-2. Code tests it on the first two thirds of the months. The agent sees the result and goes on.
-3. It puts up to five ideas forward. Code tests those once on the last third, and is stricter the more
-   there are (Holm's correction).
-4. The page shows what held up, what did not, what could not be checked, and every idea tried.
+Rebuilt on 2026-12-27, after a first version where the agent chose what to test did worse than a script
+that tests everything (F22).
+
+1. **Code tests every simple pattern** on the first two thirds of the months: links at delays up to a
+   year, yearly high points, and trends. It corrects for the number of tests of each kind.
+2. **Code checks which column of a link comes first**, and says they move together if neither clearly does.
+3. **One agent investigates each pattern**, all at the same time. It must say of every other column whether
+   it could be behind the pattern, and code then allows for the ones it names. It must say what its
+   explanation predicts, and code tests that. Then it concludes: what explains the pattern, what would
+   prove that wrong, and whether it is obvious.
+4. **Code tests what is left once** on the last third, stricter the more claims there are (Holm's
+   correction).
+5. The page shows what held up, what did not, what could not be checked, and what was explained away.
+
+The agents have no optional steps, because in our studies optional steps were skipped (F11).
 
 The agent's explanation of a pattern is shown as unchecked, because code cannot test it.
 
-**Alternative not taken:** test every pair of columns and rank them. That is study 4's opponent. It cannot
-say which patterns another column explains away, or why one matters, but it may find just as many.
+**Alternative not taken:** stop after step 2 and add step 4. That is study 4's opponent. It is free, and it
+already finds all six known patterns in the climate data. It cannot say which patterns another column
+explains away, or why one matters.
+
+**When this is wrong:** with hundreds of columns, correcting for every test hides real patterns, and an
+agent choosing where to look could do better.
 
 ## Steps
 
-1. One agent on climate data. *Built 2026-12-27, run only with scripted agents.*
+1. One agent on climate data. *Built and replaced 2026-12-27.*
 2. A few real runs, to see what it does. *Done 2026-12-27:* a script that tests everything found more
    (F22), and one insight had its order backwards (F23).
-3. **Study 4:** agents against the script that tests everything, on made-up data with known patterns. If
-   the agent does not find more real ones without more false ones, no more agents are added, and the
-   project is presented as a study of where agents help.
-4. If it passes, several agents at once, each with its own idea.
+3. Code finds the patterns and one agent investigates each. *Built 2026-12-27, run only with scripted agents.*
+4. **Study 4:** the script alone against the script with agents, on made-up data with known patterns and
+   known common causes. If the agents do not remove more false explanations without removing real
+   patterns, they come out, and the project is presented as a study of where agents help.
 5. Uploads, and asking a what-if about an insight. The what-if agent handles only weekly data and
    percentage changes so far.

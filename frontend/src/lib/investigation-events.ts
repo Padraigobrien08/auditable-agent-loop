@@ -34,12 +34,15 @@ export type Finding = {
 };
 
 export type Insight = {
-  idea: string;
+  /** Whose investigation it came from, matching `InvestigationEvent.investigator`. */
+  investigator: string;
   /** `could_not_check`: the held-back months could not have shown it either way. */
-  status: "held_up" | "did_not_hold" | "could_not_check";
+  status: "held_up" | "did_not_hold" | "could_not_check" | "explained_away";
   headline: string;
   detail: string;
-  meaning: string | null;
+  interest: "obvious" | "worth_knowing" | null;
+  explanation: string | null;
+  would_disprove: string | null;
 };
 
 export type Report = { insights: Insight[]; ideas_tried: number; explored: string; held_back: string };

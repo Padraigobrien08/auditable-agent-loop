@@ -25,5 +25,6 @@ An insight counts as confirmed by science only if it is on this list. Written 20
 | Big eruptions dim sunlight, then cool the world about 5 to 7 months later | Foster and Rahmstorf 2011, as above | Not clear, even in the early years. It is stronger when El Niño is allowed for. **There was no eruption on that scale after 2003, so the later years cannot check it** |
 | CO2 warms the world | IPCC | **Cannot be shown here.** Both rise so smoothly that anything with a trend would match |
 
-These checks were made with `analyst/patterns.py` while building it, so the tool was tested on them. The
-agent is not told about this list.
+These checks were made with `analyst/patterns.py` while building it, on both halves of the data. So the
+later years are unseen by the agents, but not by whoever built the tool. The agents are not told about this
+list.

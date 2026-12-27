@@ -1,4 +1,4 @@
-"""The public insights endpoint, on the real climate records with a scripted agent."""
+"""The public insights endpoint, on the real climate records with scripted agents."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from backend.api.routes import insights
 from backend.config.settings import Settings
 from backend.services import analyst_service
-from tests.analyst.scripted import Scripted, call
+from tests.analyst.test_insights import Agents
 
 URL = "/insights/climate/search"
 
@@ -34,22 +34,21 @@ def test_off_by_default_and_only_bundled_data(client):
     assert client(analyst_live_enabled=True).post("/insights/nope/search").status_code == 404
 
 
-def test_known_climate_patterns_are_found_and_the_smooth_one_is_not_claimed(client, monkeypatch):
-    # The expected answers are listed in demo/datasets/climate.md.
-    rounds = [
-        [
-            call("test_link", first="el_nino", second="temperature", months_later=3),
-            call("test_season", column="co2", highest_month=5),
-            call("test_link", first="co2", second="temperature", months_later=0),
-            call("test_link", first="pacific_pattern", second="temperature", months_later=3, allowing_for=["el_nino"]),
-        ],
-        [call("finish", best=[{"idea": "i1", "meaning": "A warm ocean heats the air."}, {"idea": "i2", "meaning": "Plants."}])],
-    ]
-    monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Scripted(rounds, cost_usd=0.01))
+def test_known_climate_patterns_hold_up_and_the_smooth_one_is_not_claimed(client, monkeypatch):
+    # The expected answers were written down in demo/datasets/climate.md before any agent ran.
+    monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Agents(cost_usd=0.001))
     app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=0.16)
     events = [json.loads(line) for line in app.post(URL).text.splitlines()]
-    assert [e["result"]["outcome"] for e in events if e["kind"] == "step"] == ["yes", "yes", "cannot_tell", "no"]
     report = events[-1]["report"]
-    assert [i["status"] for i in report["insights"]] == ["held_up", "held_up"]
+    assert {i["headline"] for i in report["insights"] if i["status"] == "held_up"} == {
+        "CO2 is highest around May.",
+        "Air clarity is highest around January.",
+        "Global temperature is rising.",
+        "CO2 is rising.",
+        "When the El Niño index is high, global temperature tends to be higher 4 months later.",
+        "When the El Niño index is high, the Pacific pattern index tends to be higher too.",
+    }
     assert (report["explored"], report["held_back"]) == ("1960 to 2003", "2004 to 2025")
+    # 2 links at 3 questions and 4 others at 2, so 0.014 of the 0.16 is gone and 0.15 no longer fits.
+    assert events[-1]["cost_usd"] == pytest.approx(0.014)
     assert app.post(URL).status_code == 429

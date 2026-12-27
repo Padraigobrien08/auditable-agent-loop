@@ -1,16 +1,22 @@
 """
 Looks through a table with no question asked.
 
-The model proposes ideas, using what it knows about the world. Code tests each one on the earlier
-months. The model then puts its best forward, and code tests those once on later months nobody has
-looked at. Every idea tried is counted, and the ones that fail are reported too.
+Code tests every simple pattern on the earlier months. One agent then investigates each pattern that
+survives, all at the same time: what else could be behind it, what its explanation predicts, and
+whether it is worth knowing. Code runs the tests they call for, and checks what is left once on later
+months the agents never saw. In ``studies/`` a model was poor at choosing what to test and skipped
+what was optional, so code does the choosing and every question must be answered.
 """
 
 from __future__ import annotations
 
 import calendar
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+import itertools
+import queue
+import threading
+from collections.abc import Generator, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 import pandas as pd
@@ -18,34 +24,35 @@ import pandas as pd
 from .events import Event, Insight, Report
 from .investigator import Budget, Model, ModelTurn, ModelUnavailable, _assistant_message, _checked, _json, _parse
 from .numbers import numbers_in
-from .patterns import IdeaError, Test, link, season, swing, trend
+from .patterns import IdeaError, Test, link, order, season, swing, trend
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 1
-MOST_INSIGHTS = 5
+PROMPT_VERSION = 2
+MOST_PATTERNS = 8
 _HELD_BACK_SHARE = 1 / 3
-_LONGEST_DELAY = 24
-#: Chance of a false alarm allowed across everything put forward together.
+_LONGEST_DELAY = 12
+#: Chance of a false alarm allowed, first across each kind of test and then across the final claims.
 _ALLOWED = 0.05
+_TRIES = 3
 
 _PROMPT = """\
-You are looking for interesting patterns in a table of monthly data. Nobody has asked a question. \
-Use what you know about the world to think of ideas worth testing. Code does all the calculation.
+You are investigating one pattern that code found in a table of monthly data. Code does all the \
+calculation. You do what code cannot: use what you know about the world to judge what the pattern \
+means. Answer each question by calling the tool you are given.
 
-Test ideas with test_link, test_season and test_trend. You see results for the earlier months only. \
-Let each result shape the next idea. When two columns move together, ask whether a third explains \
-it, and test that with allowing_for. Prefer ideas that would teach the reader something over ones \
-that are obvious.
+You see results for the earlier months only. The pattern is tested later on months you \
+have not seen.
 
-Every extra idea makes it likelier that one looks real by luck, so do not test every combination. \
-When you have what you need, call finish with the ideas most likely to hold in later months. Code \
-then tests those once on months nobody has looked at. An idea that only worked by luck will fail \
-there in public.
-
-Write "why" and "meaning" in one or two short, plain sentences for someone who is not a \
-statistician. Say when something is your guess. Do not state a number unless a tool gave it to you.
+Write in one or two short, plain sentences for someone who is not a statistician. Name the real \
+events or mechanisms you have in mind. Say when something is your guess. Do not state a number \
+unless a tool gave it to you.
 """
+
+#: Whether another column is behind a link. Code allows only for a common cause: allowing for a step
+#: in between would hide a real effect.
+Suspicion = Literal["common_cause", "step_in_between", "neither", "cannot_tell"]
+_SUSPICIONS: tuple[Suspicion, ...] = ("common_cause", "step_in_between", "neither", "cannot_tell")
 
 
 @dataclass(frozen=True)
@@ -84,266 +91,420 @@ class Idea:
     delay: int = 0
     allowing_for: tuple[str, ...] = ()
     peak: int = 0
+    #: For a link, whether ``column`` clearly comes first. If not, the two only move together.
+    ordered: bool = False
 
     def test(self, frame: pd.DataFrame) -> Test:
         if self.kind == "link":
             return link(frame, self.column, self.second, self.delay, self.allowing_for)
         return season(frame, self.column, self.peak) if self.kind == "season" else trend(frame, self.column)
 
-
-def _tools(columns: list[str]) -> list[dict[str, Any]]:
-    column = {"type": "string", "enum": columns}
-    why = {"type": "string", "description": "Why this is worth testing, given what you know and have seen."}
-
-    def tool(name: str, description: str, properties: dict[str, Any], optional: tuple[str, ...] = ()) -> dict[str, Any]:
-        return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-            "type": "object", "properties": properties, "additionalProperties": False,
-            "required": [p for p in properties if p not in optional],
-        }}}
-
-    return [
-        tool(
-            "test_link",
-            "Does the second column move with what the first did some months earlier? The time of year and any "
-            "smooth trend are taken out of both.",
-            {
-                "why": why, "first": column, "second": column,
-                "months_later": {"type": "integer", "minimum": 0, "maximum": _LONGEST_DELAY},
-                "allowing_for": {"type": "array", "items": column, "description": "Columns that might explain it instead."},
-            },
-            ("allowing_for",),
-        ),
-        tool(
-            "test_season", "Is the column highest around this month in most years?",
-            {"why": why, "column": column, "highest_month": {"type": "integer", "minimum": 1, "maximum": 12}},
-        ),
-        tool("test_trend", "Is the column rising or falling over the years?", {"why": why, "column": column}),
-        tool(
-            "finish", f"Put forward up to {MOST_INSIGHTS} ideas that passed, for the final test.",
-            {"best": {"type": "array", "maxItems": MOST_INSIGHTS, "items": {
-                "type": "object", "additionalProperties": False, "required": ["idea", "meaning"],
-                "properties": {
-                    "idea": {"type": "string", "description": "Its id, such as i3."},
-                    "meaning": {"type": "string", "description": "What probably explains it, and why it matters."},
-                },
-            }}},
-        ),
-    ]
+    @property
+    def about(self) -> tuple[Any, ...]:
+        """The same for two versions of one pattern, whatever the delay or order."""
+        return (self.kind, *sorted((self.column, self.second)))
 
 
-def find_insights(table: Table, budget: Budget, model: Model, *, investigator: str = "a1") -> Iterator[Event]:
-    """Yield each step as it finishes. The last event is a ``report`` or ``failed``."""
-    yield from _Search(table, budget, model, investigator).run()
+@dataclass
+class _Case:
+    """One pattern and what its investigation has made of it."""
+
+    name: str
+    idea: Idea
+    before: Test
+    explained_by: tuple[str, ...] = ()
+    interest: Literal["obvious", "worth_knowing"] | None = None
+    explanation: str | None = None
+    would_disprove: str | None = None
+    #: A passing test the agent called for that the scan had not kept.
+    extra: tuple[Idea, Test] | None = None
+    tried: int = 0
+    spent: float = 0.0
 
 
+def scan(frame: pd.DataFrame) -> tuple[int, list[tuple[Idea, Test]]]:
+    """
+    Test every simple pattern. Returns how many tests that took, and the strongest of each that is
+    left after correcting for all the tests of its kind.
+    """
+    columns = list(frame.columns)
+    ideas = {
+        "link": [
+            Idea("link", a, b, delay) for a, b in itertools.permutations(columns, 2) for delay in range(_LONGEST_DELAY + 1)
+        ],
+        "season": [Idea("season", column, peak=month) for column in columns for month in range(1, 13)],
+        "trend": [Idea("trend", column) for column in columns],
+    }
+    best: dict[tuple[Any, ...], tuple[Idea, Test]] = {}
+    for kind in ideas.values():
+        for idea in kind:
+            try:
+                test = idea.test(frame)
+            except IdeaError:
+                continue
+            if test.outcome != "yes" or test.p * len(kind) >= _ALLOWED:
+                continue
+            kept = best.get(idea.about)
+            if kept is None or abs(test.size) / _scale(frame, idea) > abs(kept[1].size) / _scale(frame, kept[0]):
+                best[idea.about] = (idea, test)
+    found = [(_with_order(frame, idea, test)) if idea.kind == "link" else (idea, test) for idea, test in best.values()]
+    found.sort(key=lambda f: f[1].p)
+    return sum(map(len, ideas.values())), found[:MOST_PATTERNS]
+
+
+def _scale(frame: pd.DataFrame, idea: Idea) -> float:
+    return swing(frame, idea.second or idea.column)
+
+
+def _with_order(frame: pd.DataFrame, idea: Idea, test: Test) -> tuple[Idea, Test]:
+    """Put the column that comes first in front, or compare the same month if neither clearly does."""
+    came_first = order(frame, idea.column, idea.second)
+    if came_first.p >= _ALLOWED:
+        together = replace(idea, delay=0)
+        return together, together.test(frame)
+    if came_first.size > 0:
+        return replace(idea, ordered=True), test
+    delays = [Idea("link", idea.second, idea.column, d, ordered=True) for d in range(1, _LONGEST_DELAY + 1)]
+    return max(((i, i.test(frame)) for i in delays), key=lambda f: abs(f[1].size))
+
+
+def find_insights(table: Table, budget: Budget, model: Model) -> Iterator[Event]:
+    """Yield each step as it finishes, from every agent. The last event is a ``report``."""
+    yield from _Search(table, budget, model).run()
+
+
+@dataclass
 class _Search:
-    def __init__(self, table: Table, budget: Budget, model: Model, name: str) -> None:
-        self._table, self._budget, self._model, self._name = table, budget, model, name
-        self._tried: dict[str, tuple[Idea, Test]] = {}
-        self._tools = _tools(list(table.columns))
-        self._seq = self._round = 0
-        self._spent = 0.0
+    table: Table
+    budget: Budget
+    model: Model
+    _seq: int = 0
+    _spent: dict[str, float] = field(default_factory=dict)
+
+    def run(self) -> Iterator[Event]:
+        words = _Words(self.table)
+        yield self._numbered(Event(
+            investigator="code", seq=0, round=0, kind="started", by="code", arguments={"prompt_version": PROMPT_VERSION},
+        ))
+        tests, found = scan(self.table.explored)
+        cases = [_Case(f"p{n}", idea, test) for n, (idea, test) in enumerate(found, 1)]
+        count = "nothing" if not cases else f"{len(cases)} pattern{'s' if len(cases) > 1 else ''}"
+        yield self._numbered(Event(
+            investigator="code", seq=0, round=1, kind="step", by="code", tool="scan",
+            why="Test every simple pattern first, so nothing obvious is missed.",
+            summary=f"{tests} tests on {_span(self.table.explored)} left {count}, after correcting for luck.",
+            result={"tests": tests, "patterns": {c.name: words.headline(c.idea, c.before) for c in cases}},
+        ))
+        yield from self._investigate(cases)
+        report = _final_test(self.table, cases, tests + sum(c.tried for c in cases))
+        yield self._numbered(Event(investigator="code", seq=0, round=2, kind="report", by="code", report=report))
+
+    def _investigate(self, cases: list[_Case]) -> Iterator[Event]:
+        """One agent a pattern, side by side. Their events come out in the order they happen."""
+        if not cases:
+            return
+        share = self.budget.max_cost_usd / len(cases)
+        events: queue.Queue[Event | None | BaseException] = queue.Queue()
+        stop = threading.Event()
+
+        def work(case: _Case) -> None:
+            try:
+                for event in _Agent(self.table, case, share, self.model).run():
+                    events.put(event)
+                    if stop.is_set():
+                        break
+            except BaseException as exc:  # noqa: BLE001 - handed to the caller's thread below
+                events.put(exc)
+            finally:
+                events.put(None)
+
+        pool = ThreadPoolExecutor(max_workers=len(cases))
+        try:
+            for case in cases:
+                pool.submit(work, case)
+            running = len(cases)
+            while running:
+                item = events.get()
+                if item is None:
+                    running -= 1
+                elif isinstance(item, BaseException):
+                    raise item
+                else:
+                    yield self._numbered(item)
+        finally:
+            # Also reached when the visitor leaves: each agent stops after the call it is making.
+            stop.set()
+            pool.shutdown(wait=True)
+
+    def _numbered(self, event: Event) -> Event:
+        """Agents count only their own spending, so the stream's running total is added up here."""
+        self._seq += 1
+        self._spent[event.investigator] = max(event.cost_usd, self._spent.get(event.investigator, 0.0))
+        return event.model_copy(update={"seq": self._seq, "cost_usd": round(sum(self._spent.values()), 6)})
+
+
+class _Agent:
+    """Investigates one pattern. Fills in its case, and yields each step."""
+
+    def __init__(self, table: Table, case: _Case, limit: float, model: Model) -> None:
+        self._table, self._case, self._limit, self._model = table, case, limit, model
+        self._words = _Words(table)
+        self._round = 0
         about = {
             "months": _span(table.explored),
             "columns": {name: {"about": c.about, "unit": c.unit} for name, c in table.columns.items()},
+            "pattern": self._words.headline(case.idea, case.before),
+            "size": self._words.size(case.idea, case.before),
+            "columns_in_it": [c for c in (case.idea.column, case.idea.second) if c],
         }
         self._seen = numbers_in(about)
         self._messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _PROMPT}, {"role": "user", "content": f"The table:\n{_json(about)}"},
+            {"role": "system", "content": _PROMPT}, {"role": "user", "content": _json(about)},
         ]
 
     def run(self) -> Iterator[Event]:
-        yield self._event("started", arguments={"prompt_version": PROMPT_VERSION})
-        best: dict[str, str | None] | None = None
-        for turn_number in range(self._budget.max_rounds):
-            if self._spent >= self._budget.max_cost_usd:
-                break
-            if turn_number == self._budget.max_rounds - 1:
-                self._messages.append({"role": "user", "content": "This is the last round. Call finish."})
-            try:
-                turn: ModelTurn = self._model(self._messages, self._tools)
-            except ModelUnavailable:
-                if not self._tried:
-                    yield self._event("failed", ok=False, summary="The model could not be reached")
-                    return
-                break
-            self._spent += turn.cost_usd
+        try:
+            if self._case.idea.kind == "link":
+                yield from self._suspects()
+            if self._case.explained_by:
+                yield from self._required(_conclude_tool(), self._conclude)
+                return
+            yield from self._required(_prediction_tools(list(self._table.columns)), self._predict)
+            yield from self._required(_conclude_tool(), self._conclude)
+        except ModelUnavailable:
+            # The pattern itself does not depend on the model, so it is still reported.
+            yield self._step("conclude", ok=False, summary="The model could not be reached, so this has no explanation.")
+
+    def _suspects(self) -> Iterator[Event]:
+        idea = self._case.idea
+        others = [c for c in self._table.columns if c not in (idea.column, idea.second)]
+        if not others:
+            return
+        judged: dict[str, Suspicion] = {}
+
+        def judge(tool: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+            if set(arguments) != set(others):
+                raise ToolError(f"Answer for exactly these columns: {', '.join(others)}.")
+            reasons = {}
+            for column, answer in arguments.items():
+                verdict = answer.get("verdict") if isinstance(answer, dict) else None
+                if verdict not in _SUSPICIONS:
+                    raise ToolError(f"The verdict for {column} must be one of {', '.join(_SUSPICIONS)}.")
+                judged[column] = verdict
+                reasons[column] = _checked(answer.get("reason"), self._seen)
+            blamed = [self._words.label(c) for c, v in judged.items() if v == "common_cause"]
+            return (
+                f"Suspects {' and '.join(blamed)}." if blamed else "Suspects nothing else in the table.",
+                {
+                    "verdicts": {self._words.label(c): v for c, v in judged.items()},
+                    "reasons": {self._words.label(c): r for c, r in reasons.items() if r},
+                },
+            )
+
+        yield from self._required(_suspects_tool(others), judge)
+        causes = tuple(sorted(c for c, v in judged.items() if v == "common_cause"))
+        if not causes:
+            return
+        allowed = replace(idea, allowing_for=causes)
+        self._case.tried += 1
+        try:
+            test = allowed.test(self._table.explored)
+        except IdeaError as exc:
+            yield self._step("allow_for", by="code", ok=False, summary=str(exc))
+            return
+        if test.outcome == "yes" and (test.size > 0) == (self._case.before.size > 0):
+            self._case.idea, self._case.before = allowed, test
+            summary = f"Still there. {self._words.size(allowed, test)}"
+        else:
+            self._case.explained_by = causes
+            summary = "It goes away."
+        self._tell({"after_allowing_for": list(causes), "result": summary})
+        yield self._step(
+            "allow_for", by="code", why=f"Allow for {self._words.names(causes)}, and see if the pattern is still there.",
+            summary=summary, result={"outcome": test.outcome},
+        )
+
+    def _predict(self, tool: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        if tool == "no_test":
+            return "Nothing in this table can test that.", {}
+        idea = _idea(self._table, tool, arguments)
+        test = idea.test(self._table.explored)
+        self._case.tried += 1
+        if test.outcome == "yes" and idea.kind == "link":
+            # The agent's delay is a claim about order, so it has to pass the same check.
+            idea = replace(idea, ordered=idea.delay > 0 and order(self._table.explored, idea.column, idea.second).outcome == "yes")
+        if test.outcome == "yes" and idea.about != self._case.idea.about:
+            self._case.extra = (idea, test)
+        words = {
+            "yes": f"{self._words.headline(idea, test)} {self._words.size(idea, test)}",
+            "no": "No clear sign of that.",
+            "cannot_tell": f"This data can’t show that: {self._words.reason(test)}.",
+        }
+        return words[test.outcome], {"outcome": test.outcome}
+
+    def _conclude(self, tool: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        interest = arguments.get("interest")
+        if interest not in ("obvious", "worth_knowing"):
+            raise ToolError("interest must be obvious or worth_knowing.")
+        self._case.interest = interest
+        self._case.explanation = _checked(arguments.get("explanation"), self._seen)
+        self._case.would_disprove = _checked(arguments.get("would_disprove"), self._seen)
+        return "Obvious." if interest == "obvious" else "Worth knowing.", {}
+
+    # --- plumbing -----------------------------------------------------------------
+
+    def _required(self, tools: list[dict[str, Any]], use: Any) -> Generator[Event, None, None]:
+        """Ask until one answer is usable. Any further calls in the same turn are refused."""
+        names = {t["function"]["name"] for t in tools}
+        for _ in range(_TRIES):
+            if self._case.spent >= self._limit:
+                return
+            turn: ModelTurn = self._model(self._messages, tools)
+            self._case.spent += turn.cost_usd
             self._round += 1
             self._messages.append(_assistant_message(turn))
             if not turn.tool_calls:
-                self._messages.append({"role": "user", "content": "Use a tool. Call finish when you are done."})
+                self._messages.append({"role": "user", "content": "Answer by calling the tool."})
+            done = False
             for call in turn.tool_calls:
-                why, arguments, reply, error = None, {}, {}, None
+                why, arguments, summary, result, error = None, {}, None, {}, None
                 try:
+                    if done or call.name not in names:
+                        raise ToolError("Give one answer, with the tool you were given.")
                     arguments = _parse(call.arguments)
                     why = _checked(arguments.pop("why", None), self._seen)
-                    if call.name == "finish":
-                        best = self._chosen(arguments)
-                        break
-                    reply = self._try(call.name, arguments)
+                    summary, result = use(call.name, arguments)
+                    done = True
                 except (ToolError, IdeaError) as exc:
                     error = str(exc)
+                reply = {"error": error} if error else {"result": summary}
                 self._seen |= numbers_in(reply)
-                self._messages.append(
-                    {"role": "tool", "tool_call_id": call.id, "content": _json({"error": error} if error else reply)}
+                self._messages.append({"role": "tool", "tool_call_id": call.id, "content": _json(reply)})
+                yield self._step(
+                    call.name, why=why, arguments={} if error else arguments, ok=error is None,
+                    summary=error or summary, result=result,
                 )
-                yield self._event(
-                    "step", tool=call.name, why=why, arguments=arguments, ok=error is None,
-                    summary=error or reply["result"], result=reply,
-                )
-            if best is not None:
-                break
-        if best is None:
-            # Out of rounds, money or model: code puts forward the strongest itself.
-            passed = sorted((t.p, i) for i, (_, t) in self._tried.items() if t.outcome == "yes")
-            best = dict.fromkeys(i for _, i in passed[:MOST_INSIGHTS])
-        self._round += 1
-        yield self._event("report", by="code", report=self._final_test(best))
+            if done:
+                return
 
-    # --- the earlier months ---------------------------------------------------
+    def _tell(self, content: dict[str, Any]) -> None:
+        self._seen |= numbers_in(content)
+        self._messages.append({"role": "user", "content": _json(content)})
 
-    def _try(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        idea = self._idea(tool, arguments)
-        if any(idea == earlier for earlier, _ in self._tried.values()):
-            raise ToolError("You have already tested that.")
-        if len(self._tried) >= self._budget.max_experiments:
-            raise ToolError("No tests left. Call finish.")
-        test = idea.test(self._table.explored)
-        name = f"i{len(self._tried) + 1}"
-        self._tried[name] = (idea, test)
-        words = {
-            "yes": f"{self._headline(idea, test)} {self._size(idea, test)}",
-            "no": "No clear sign of that.",
-            "cannot_tell": f"This data can’t show that: {self._reason(test)}.",
-        }
-        return {"idea": name, "outcome": test.outcome, "result": words[test.outcome]}
-
-    def _idea(self, tool: str, a: dict[str, Any]) -> Idea:
-        if tool == "test_link":
-            first, second = self._column(a.get("first")), self._column(a.get("second"))
-            others = a.get("allowing_for") or []
-            if not isinstance(others, list):
-                raise ToolError("allowing_for must be a list of columns.")
-            held = tuple(sorted({self._column(c) for c in others}))
-            if first == second or {first, second} & set(held):
-                raise ToolError("Every column in a link must be different.")
-            return Idea("link", first, second, _whole(a.get("months_later"), 0, _LONGEST_DELAY), held)
-        if tool == "test_season":
-            return Idea("season", self._column(a.get("column")), peak=_whole(a.get("highest_month"), 1, 12))
-        if tool == "test_trend":
-            return Idea("trend", self._column(a.get("column")))
-        raise ToolError(f"No tool named {tool!r}.")
-
-    def _column(self, name: Any) -> str:
-        if not isinstance(name, str) or name not in self._table.columns:
-            raise ToolError(f"There is no column named {name!r}.")
-        return name
-
-    def _chosen(self, arguments: dict[str, Any]) -> dict[str, str | None]:
-        raw = arguments.get("best")
-        if not isinstance(raw, list) or len(raw) > MOST_INSIGHTS:
-            raise ToolError(f"Give a list of up to {MOST_INSIGHTS} ideas.")
-        chosen: dict[str, str | None] = {}
-        for item in raw:
-            idea = item.get("idea") if isinstance(item, dict) else None
-            if idea not in self._tried or self._tried[idea][1].outcome != "yes":
-                raise ToolError(f"{idea!r} is not an idea that passed.")
-            chosen[idea] = _checked(item.get("meaning"), self._seen)
-        return chosen
-
-    # --- the later months -------------------------------------------------------
-
-    def _final_test(self, best: dict[str, str | None]) -> Report:
-        later = self._table.held_back
-        found: dict[str, Insight] = {}
-        checked: list[tuple[float, str, Idea, Test, Test]] = []
-        for name, meaning in best.items():
-            idea, before = self._tried[name]
-            headline = self._headline(idea, before)
-            blocked = self._cannot_check(idea)
-            after = None
-            if blocked is None:
-                try:
-                    after = idea.test(later)
-                except IdeaError as exc:
-                    blocked = str(exc)
-            if after is not None and after.outcome != "cannot_tell":
-                checked.append((after.p, name, idea, before, after))
-            else:
-                found[name] = Insight(
-                    idea=name, status="could_not_check", headline=headline, meaning=meaning,
-                    detail=blocked or f"The later months can’t show it: {self._reason(after)}.",
-                )
-        # Holm: the more ideas put forward, the stronger the best must be. The first failure ends it.
-        standing = True
-        for rank, (p, name, idea, before, after) in enumerate(sorted(checked, key=lambda c: c[:2])):
-            standing = standing and p * (len(checked) - rank) < _ALLOWED
-            held = standing and (before.size > 0) == (after.size > 0)
-            found[name] = Insight(
-                idea=name, status="held_up" if held else "did_not_hold", headline=self._headline(idea, before),
-                detail=f"Earlier months: {self._size(idea, before)} Later months: {self._size(idea, after)}",
-                meaning=best[name],
-            )
-        order = ["held_up", "could_not_check", "did_not_hold"]
-        return Report(
-            insights=sorted(found.values(), key=lambda i: order.index(i.status)), ideas_tried=len(self._tried),
-            explored=_span(self._table.explored), held_back=_span(later),
+    def _step(self, tool: str, **fields: Any) -> Event:
+        return Event(
+            investigator=self._case.name, seq=0, round=self._round, kind="step", tool=tool,
+            cost_usd=round(self._case.spent, 6), **fields,
         )
 
-    def _cannot_check(self, idea: Idea) -> str | None:
-        """A cause that hardly moved in the later months cannot have shown its effect there."""
-        if idea.kind != "link":
-            return None
-        before, after = (swing(f, idea.column) for f in (self._table.explored, self._table.held_back))
-        if after >= before / 2:
-            return None
-        return f"{_start(self._label(idea.column))} changed much less in the later months, so they can’t show it."
 
-    # --- wording ------------------------------------------------------------------
+# --- the later months ---------------------------------------------------------------
 
-    def _label(self, column: str) -> str:
-        return self._table.columns[column].label
 
-    def _reason(self, test: Test | None) -> str:
-        note = (test.note if test else None) or "there is too little to go on"
-        for name, column in self._table.columns.items():
+def _final_test(table: Table, cases: list[_Case], tried: int) -> Report:
+    words, later = _Words(table), table.held_back
+    done: list[Insight] = []
+    checked: list[tuple[_Case, Test]] = []
+
+    def insight(case: _Case, status: Any, detail: str) -> Insight:
+        return Insight(
+            investigator=case.name, status=status, headline=words.headline(case.idea, case.before), detail=detail,
+            interest=case.interest, explanation=case.explanation, would_disprove=case.would_disprove,
+        )
+
+    # What an agent turned up on the way is a claim like any other, unless the scan already had it.
+    claimed = {case.idea.about for case in cases}
+    extras = []
+    for case in cases:
+        if case.extra and case.extra[0].about not in claimed:
+            claimed.add(case.extra[0].about)
+            extras.append(_Case(case.name, *case.extra))
+    for case in [*cases, *extras]:
+        if case.explained_by:
+            done.append(insight(case, "explained_away", f"It goes away once {words.names(case.explained_by)} "
+                                f"{'is' if len(case.explained_by) == 1 else 'are'} allowed for."))
+            continue
+        blocked = _cannot_check(table, case.idea)
+        if blocked is None:
+            try:
+                after = case.idea.test(later)
+                if after.outcome != "cannot_tell":
+                    checked.append((case, after))
+                    continue
+                blocked = f"The later months can’t show it: {words.reason(after)}."
+            except IdeaError as exc:
+                blocked = str(exc)
+        done.append(insight(case, "could_not_check", blocked))
+
+    # Holm: the more claims there are, the stronger the best must be. The first failure ends it.
+    standing = True
+    for rank, (case, after) in enumerate(sorted(checked, key=lambda c: c[1].p)):
+        standing = standing and after.p * (len(checked) - rank) < _ALLOWED
+        held = standing and (case.before.size > 0) == (after.size > 0)
+        if held and case.idea.ordered and order(later, case.idea.column, case.idea.second).size <= 0:
+            # Which comes first did not repeat, so it is no longer claimed.
+            case.idea = replace(case.idea, ordered=False)
+        done.append(insight(
+            case, "held_up" if held else "did_not_hold",
+            f"{_span(table.explored)}: {words.size(case.idea, case.before)} "
+            f"{_span(later)}: {words.size(case.idea, after)}",
+        ))
+    places = ["held_up", "could_not_check", "did_not_hold", "explained_away"]
+    done.sort(key=lambda i: (places.index(i.status), i.interest == "obvious"))
+    return Report(insights=done, ideas_tried=tried, explored=_span(table.explored), held_back=_span(later))
+
+
+def _cannot_check(table: Table, idea: Idea) -> str | None:
+    """A column that hardly moved in the later months cannot have shown its effect there."""
+    if idea.kind != "link":
+        return None
+    if swing(table.held_back, idea.column) >= swing(table.explored, idea.column) / 2:
+        return None
+    label = _Words(table).label(idea.column)
+    return f"{_start(label)} changed much less in the later months, so they can’t show it."
+
+
+# --- wording --------------------------------------------------------------------------
+
+
+class _Words:
+    def __init__(self, table: Table) -> None:
+        self._columns = table.columns
+
+    def label(self, column: str) -> str:
+        return self._columns[column].label
+
+    def names(self, columns: tuple[str, ...]) -> str:
+        return " and ".join(self.label(c) for c in columns)
+
+    def reason(self, test: Test) -> str:
+        note = test.note or "there is too little to go on"
+        for name, column in self._columns.items():
             note = note.replace(name, column.label)
         return note
 
-    def _headline(self, idea: Idea, test: Test) -> str:
-        label = self._label(idea.column)
+    def headline(self, idea: Idea, test: Test) -> str:
+        label = self.label(idea.column)
         if idea.kind == "trend":
             return f"{_start(label)} is {'rising' if test.size > 0 else 'falling'}."
         if idea.kind == "season":
             return f"{_start(label)} is highest around {calendar.month_name[idea.peak]}."
-        when = {0: "in the same month", 1: "1 month later"}.get(idea.delay, f"{idea.delay} months later")
-        others = " and ".join(self._label(c) for c in idea.allowing_for)
-        return (
-            f"When {label} is high, {self._label(idea.second)} tends to be "
-            f"{'higher' if test.size > 0 else 'lower'} {when}{f', even allowing for {others}' if others else ''}."
-        )
+        others = f", even allowing for {self.names(idea.allowing_for)}" if idea.allowing_for else ""
+        higher = "higher" if test.size > 0 else "lower"
+        if idea.ordered:
+            months = "1 month" if idea.delay == 1 else f"{idea.delay} months"
+            when = f"{months} later" if idea.delay else "soon after"
+            return f"When {label} is high, {self.label(idea.second)} tends to be {higher} {when}{others}."
+        too = " too" if test.size > 0 else ""
+        return f"When {label} is high, {self.label(idea.second)} tends to be {higher}{too}{others}."
 
-    def _size(self, idea: Idea, test: Test) -> str:
-        unit = self._table.columns[idea.second or idea.column].unit
-        amount = f"{abs(test.size):.2g} {unit}".strip()
+    def size(self, idea: Idea, test: Test) -> str:
+        amount = f"{abs(test.size):.2g} {self._columns[idea.second or idea.column].unit}".strip()
         if idea.kind == "trend":
-            return f"{'Up' if test.size > 0 else 'Down'} {amount} every ten years."
+            return f"{'up' if test.size > 0 else 'down'} {amount} every ten years."
         if idea.kind == "season":
             return f"{amount} {'above' if test.size > 0 else 'below'} the rest of the year, higher {test.note}."
-        return f"A typical swing goes with {amount} {'more' if test.size > 0 else 'less'}."
-
-    def _event(self, kind: Literal["started", "step", "report", "failed"], **fields: Any) -> Event:
-        self._seq += 1
-        return Event(
-            investigator=self._name, seq=self._seq, round=self._round, kind=kind,
-            cost_usd=round(self._spent, 6), **fields,
-        )
-
-
-def _whole(value: Any, low: int, high: int) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
-        raise ToolError(f"Give a whole number from {low} to {high}.")
-    return value
+        return f"a typical swing goes with {amount} {'more' if test.size > 0 else 'less'}."
 
 
 def _start(label: str) -> str:
@@ -352,3 +513,94 @@ def _start(label: str) -> str:
 
 def _span(frame: pd.DataFrame) -> str:
     return f"{str(frame.index[0])[:4]} to {str(frame.index[-1])[:4]}"
+
+
+# --- what the agents are asked ----------------------------------------------------------
+
+
+def _tool(name: str, description: str, properties: dict[str, Any], optional: tuple[str, ...] = ()) -> dict[str, Any]:
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
+        "type": "object", "properties": properties, "additionalProperties": False,
+        "required": [p for p in properties if p not in optional],
+    }}}
+
+
+def _text(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _suspects_tool(others: list[str]) -> list[dict[str, Any]]:
+    answer = {
+        "type": "object", "additionalProperties": False, "required": ["reason", "verdict"],
+        "properties": {"reason": _text("Why, from what you know."), "verdict": {"type": "string", "enum": list(_SUSPICIONS)}},
+    }
+    return [_tool(
+        "suspects",
+        "Is another column really behind this pattern? For each one: common_cause if it drives both columns in the "
+        "pattern, step_in_between if the first column acts through it, neither, or cannot_tell. Do not guess.",
+        {column: answer for column in others},
+    )]
+
+
+def _prediction_tools(columns: list[str]) -> list[dict[str, Any]]:
+    column = {"type": "string", "enum": columns}
+    why = _text("What you think explains the pattern, and what else must then be true in this table.")
+    return [
+        _tool(
+            "test_link",
+            "If your explanation is right, what else should this table show? Test that the second column moves with what "
+            "the first did some months earlier. The time of year and any smooth trend are taken out of both.",
+            {
+                "why": why, "first": column, "second": column,
+                "months_later": {"type": "integer", "minimum": 0, "maximum": _LONGEST_DELAY},
+                "allowing_for": {"type": "array", "items": column, "description": "Columns that would hide it otherwise."},
+            },
+            ("allowing_for",),
+        ),
+        _tool(
+            "test_season", "If your explanation is right, should a column be highest around a certain month?",
+            {"why": why, "column": column, "highest_month": {"type": "integer", "minimum": 1, "maximum": 12}},
+        ),
+        _tool("test_trend", "If your explanation is right, should a column rise or fall?", {"why": why, "column": column}),
+        _tool("no_test", "Nothing in this table could test your explanation.", {"why": why}),
+    ]
+
+
+def _conclude_tool() -> list[dict[str, Any]]:
+    return [_tool(
+        "conclude", "Say what you make of the pattern now.",
+        {
+            "explanation": _text("What probably explains it. If a test went against you, say so."),
+            "would_disprove": _text("What we would see, in any data, if that explanation were wrong."),
+            "interest": {
+                "type": "string", "enum": ["obvious", "worth_knowing"],
+                "description": "obvious if most people would already expect it.",
+            },
+        },
+    )]
+
+
+def _idea(table: Table, tool: str, a: dict[str, Any]) -> Idea:
+    def column(name: Any) -> str:
+        if not isinstance(name, str) or name not in table.columns:
+            raise ToolError(f"There is no column named {name!r}.")
+        return name
+
+    if tool == "test_trend":
+        return Idea("trend", column(a.get("column")))
+    if tool == "test_season":
+        return Idea("season", column(a.get("column")), peak=_whole(a.get("highest_month"), 1, 12))
+    first, second = column(a.get("first")), column(a.get("second"))
+    others = a.get("allowing_for") or []
+    if not isinstance(others, list):
+        raise ToolError("allowing_for must be a list of columns.")
+    held = tuple(sorted({column(c) for c in others}))
+    if first == second or {first, second} & set(held):
+        raise ToolError("Every column in a link must be different.")
+    return Idea("link", first, second, _whole(a.get("months_later"), 0, _LONGEST_DELAY), held)
+
+
+def _whole(value: Any, low: int, high: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise ToolError(f"Give a whole number from {low} to {high}.")
+    return value

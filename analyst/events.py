@@ -57,12 +57,17 @@ class Finding(_Record):
 
 
 class Insight(_Record):
-    idea: str
+    #: Whose investigation it came from, matching ``Event.investigator``.
+    investigator: str
+    #: ``explained_away``: gone once a common cause the agent named is allowed for.
     #: ``could_not_check``: the held-back months could not have shown it either way.
-    status: Literal["held_up", "did_not_hold", "could_not_check"]
+    status: Literal["held_up", "did_not_hold", "could_not_check", "explained_away"]
     headline: str = Field(description="Written by code from the numbers, never by the model.")
     detail: str
-    meaning: str | None = Field(default=None, description="What the model makes of it, which code cannot check.")
+    #: The model's judgements, which code cannot check. Null when it gave none.
+    interest: Literal["obvious", "worth_knowing"] | None = None
+    explanation: str | None = None
+    would_disprove: str | None = None
 
 
 class Report(_Record):

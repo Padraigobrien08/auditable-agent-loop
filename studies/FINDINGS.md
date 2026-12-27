@@ -240,6 +240,15 @@ columns that move together will pass in either order.
 - **Lead to follow**: code should compare both orders, and say "move together" when neither is clearly
   stronger.
 
+### F24. Which column comes first can be tested, and here it is only clear for one pair
+*Tested, 2026-12-27.* The app now compares both orders. On 500 made-up pairs per setting, it named the
+wrong leader in at most 0.8%. Where neither leads it still named one in 7 to 14%, against 5% intended. In
+the climate records El Niño clearly comes before warming, in both halves. El Niño and the Pacific pattern
+are too close to call, so the app says only that they move together. F23 is right that the reported order
+had no support, but this data does not show the opposite order clearly either.
+- **Repeat**: `python3 -m studies.supporting.which_comes_first`
+- **Do not claim**: that coming first means causing.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

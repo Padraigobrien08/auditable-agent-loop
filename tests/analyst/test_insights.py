@@ -1,15 +1,18 @@
-"""Ideas are tested by code, counted, and only believed if they hold on months the agent never saw."""
+"""Code finds the patterns, an agent investigates each, and only what holds on later months is believed."""
 
 from __future__ import annotations
+
+import json
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from analyst import Budget, Column, Table, find_insights
+from analyst.insights import scan
 from analyst.investigator import ModelTurn, ModelUnavailable
-from analyst.patterns import link, season, trend
-from tests.analyst.scripted import Scripted, call
+from analyst.patterns import link, order, season, trend
+from tests.analyst.scripted import call
 
 MONTHS = 600
 
@@ -22,109 +25,180 @@ def _wander(rng: np.random.Generator, stays: float = 0.7) -> np.ndarray:
 
 
 def _table(**changes) -> Table:
+    """River follows rain by four months. Ice cream and swimming both follow heat, not each other."""
     rng = np.random.default_rng(3)
-    rain = _wander(rng)
+    rain, heat = _wander(rng), _wander(rng)
     index = pd.period_range("1970-01", periods=MONTHS, freq="M")
     columns = {
         "rain": rain,
-        # Follows rain by four months, is highest in June, and rises by 1.2 every ten years.
-        "river": 0.8 * np.roll(rain, 4) + np.where(index.month == 6, 3, 0) + 0.01 * np.arange(MONTHS)
-        + rng.normal(0, 1, MONTHS),
-        "noise": _wander(rng),
-        "steady": np.arange(MONTHS) + rng.normal(0, 1, MONTHS),
+        "river": 0.8 * np.roll(rain, 4) + 2 * np.cos(2 * np.pi * (index.month - 6) / 12) + rng.normal(0, 0.5, MONTHS),
+        "heat": heat,
+        "ice_cream": heat + rng.normal(0, 0.7, MONTHS),
+        "swimming": heat + rng.normal(0, 0.7, MONTHS),
         **changes,
     }
     frame = pd.DataFrame(columns, index=index.astype(str))
-    return Table(frame, {c: Column(c, "mm", f"About {c}") for c in frame})
+    return Table(frame, {c: Column(c.replace("_", " "), "mm", f"About {c}") for c in frame})
 
 
-def _link(first="rain", second="river", months_later=4, **extra):
-    return call("test_link", first=first, second=second, months_later=months_later, **extra)
+class Agents:
+    """Answers whichever question is asked. Safe to share between agents, since it keeps no turn count."""
+
+    def __init__(self, causes: tuple[str, ...] = (), predict=None, conclude=None, cost_usd: float = 0.0) -> None:
+        self._causes, self._cost = causes, cost_usd
+        self._predict = predict or call("no_test")
+        self._conclude = conclude or call(
+            "conclude", explanation="A guess.", would_disprove="The opposite.", interest="worth_knowing"
+        )
+        self.told: list[str] = []
+
+    def __call__(self, messages, tools) -> ModelTurn:
+        self.told.append(json.dumps(messages))
+        asked = tools[0]["function"]
+        if asked["name"] == "suspects":
+            others = asked["parameters"]["properties"]
+            # Only ice cream and swimming really have something else behind them.
+            shared = {"ice_cream", "swimming"} == set(json.loads(messages[1]["content"])["columns_in_it"])
+            causes = ("heat",) if shared else self._causes
+            answer = call("suspects", **{
+                c: {"reason": "Because.", "verdict": "common_cause" if c in causes else "neither"} for c in others
+            })
+            # The tool takes no "why", which the helper adds.
+            answer = type(answer)(answer.id, answer.name, json.dumps({k: v for k, v in json.loads(answer.arguments).items() if k != "why"}))
+        else:
+            answer = self._conclude if asked["name"] == "conclude" else self._predict
+        return ModelTurn(tool_calls=[answer], cost_usd=self._cost)
 
 
-def _finish(*ideas: str, meaning: str = "Rain takes time to arrive."):
-    return [call("finish", best=[{"idea": i, "meaning": meaning} for i in ideas])]
+def _run(model=None, table: Table | None = None, budget: Budget | None = None):
+    events = list(find_insights(table or _table(), budget or Budget(), model or Agents()))
+    return events, {i.headline: i for i in events[-1].report.insights}
 
 
-def _run(rounds, table: Table | None = None, budget: Budget | None = None):
-    events = list(find_insights(table or _table(), budget or Budget(), Scripted(rounds)))
-    return events, events[-1].report
+RIVER = "When rain is high, river tends to be higher 4 months later."
 
 
-def test_real_patterns_hold_up_and_every_idea_is_counted():
-    events, report = _run([
-        [_link(), call("test_season", column="river", highest_month=6), call("test_trend", column="river")],
-        [_link(second="noise")],
-        _finish("i1", "i2", "i3"),
-    ])
-    assert {i.status for i in report.insights} == {"held_up"}
-    assert report.ideas_tried == 4
-    assert (report.explored, report.held_back) == ("1970 to 2003", "2003 to 2019")
-    assert report.insights[0].headline == "When rain is high, river tends to be higher 4 months later."
-    assert [e.result["outcome"] for e in events if e.kind == "step"] == ["yes", "yes", "yes", "no"]
+def test_the_scan_finds_what_is_there_in_the_right_order_and_nothing_else():
+    tests, found = scan(_table().explored)
+    assert tests == 20 * 13 + 5 * 12 + 5
+    links = {(i.column, i.second, i.delay, i.ordered) for i, _ in found if i.kind == "link"}
+    assert ("rain", "river", 4, True) in links
+    assert {frozenset(x[:2]) for x in links} == {
+        frozenset(p) for p in (("rain", "river"), ("heat", "ice_cream"), ("heat", "swimming"), ("ice_cream", "swimming"))
+    }
+    assert [(i.column, i.peak) for i, _ in found if i.kind == "season"] == [("river", 6)]
+
+
+def test_a_real_pattern_holds_up_and_one_with_a_common_cause_is_explained_away():
+    events, insights = _run()
+    assert insights[RIVER].status == "held_up"
+    assert insights[RIVER].explanation == "A guess." and insights[RIVER].interest == "worth_knowing"
+    shared = next(i for h, i in insights.items() if "ice cream" in h and "swimming" in h)
+    assert shared.status == "explained_away" and "heat" in shared.detail
+    # Every agent is asked every question, and the numbering runs through all of them.
+    assert [e.seq for e in events] == list(range(1, len(events) + 1))
+    asked = {}
+    for e in events:
+        if e.kind == "step" and e.by == "agent":
+            asked.setdefault(e.investigator, []).append(e.tool)
+    assert asked[insights[RIVER].investigator] == ["suspects", "no_test", "conclude"]
+    assert asked[shared.investigator] == ["suspects", "conclude"]
+
+
+def test_blaming_the_wrong_column_does_not_remove_a_real_pattern():
+    _, insights = _run(Agents(causes=("ice_cream",)))
+    assert insights["When rain is high, river tends to be higher 4 months later, even allowing for ice cream."].status == "held_up"
 
 
 def test_a_pattern_that_stops_is_reported_as_failing():
-    table = _table()
-    broken = table.frame["river"].to_numpy().copy()
-    broken[400:] = np.random.default_rng(9).normal(0, 2, 200)
-    _, report = _run([[_link()], _finish("i1")], _table(river=broken))
-    assert [i.status for i in report.insights] == ["did_not_hold"]
+    river = _table().frame["river"].to_numpy().copy()
+    river[400:] = np.random.default_rng(9).normal(0, 2, 200)
+    _, insights = _run(table=_table(river=river))
+    assert insights[RIVER].status == "did_not_hold"
 
 
 def test_a_cause_that_stops_moving_cannot_be_checked():
     rain = _table().frame["rain"].to_numpy().copy()
     rain[400:] *= 0.1
-    _, report = _run([[_link()], _finish("i1")], _table(rain=rain))
-    assert report.insights[0].status == "could_not_check"
-    assert "changed much less" in report.insights[0].detail
+    _, insights = _run(table=_table(rain=rain))
+    assert insights[RIVER].status == "could_not_check"
+    assert "changed much less" in insights[RIVER].detail
 
 
-def test_two_smooth_trends_are_not_called_a_link():
-    events, _ = _run([[_link(first="steady", months_later=0)], _finish()])
-    assert events[1].result["outcome"] == "cannot_tell"
-
-
-def test_the_agent_only_ever_sees_the_earlier_months():
+def test_the_agents_only_ever_see_the_earlier_months():
     table = _table()
     later = table.frame.copy()
-    later.iloc[400:] = 0.0
-    rounds = [[_link(), call("test_trend", column="river")], _finish()]
-    seen = [_run(rounds, t)[0] for t in (table, Table(later, table.columns))]
-    assert [e.result for e in seen[0]] == [e.result for e in seen[1]]
+    later.iloc[400:] = np.random.default_rng(1).normal(0, 50, later.iloc[400:].shape)
+    told = []
+    for t in (table, Table(later, table.columns)):
+        agents = Agents()
+        _run(agents, t)
+        told.append(sorted(agents.told))
+    assert told[0] == told[1]
+
+
+def test_what_an_agent_turns_up_is_tested_like_any_other_claim():
+    # Hidden until heat is allowed for, so the scan cannot see it.
+    rng = np.random.default_rng(8)
+    table = _table()
+    heat = table.frame["heat"].to_numpy()
+    fan = _wander(rng)
+    table = _table(rain=fan + 1.5 * heat, river=fan - 1.5 * heat * 0.45 + rng.normal(0, 1.2, MONTHS))
+    predict = call("test_link", first="rain", second="river", months_later=0, allowing_for=["heat"])
+    _, insights = _run(Agents(predict=predict), table)
+    found = [i for h, i in insights.items() if "rain" in h and "river" in h and "allowing for heat" in h]
+    assert [i.status for i in found] == ["held_up"]
 
 
 @pytest.mark.parametrize("bad", [
-    _link(second="rain"), _link(second="nope"), _link(months_later=99), _link(months_later=True),
-    _link(allowing_for=["rain"]), _link(allowing_for="noise"),
-    call("test_season", column="rain", highest_month=13), call("nothing"),
-    call("finish", best=[{"idea": "i9", "meaning": "x"}]), call("finish", best="i1"),
+    call("test_link", first="rain", second="rain", months_later=1),
+    call("test_link", first="rain", second="nope", months_later=1),
+    call("test_link", first="rain", second="heat", months_later=99),
+    call("test_link", first="rain", second="heat", months_later=1, allowing_for="heat"),
+    call("test_season", column="rain", highest_month=13),
+    call("conclude", explanation="x", would_disprove="y", interest="obvious"),
 ])
-def test_bad_ideas_are_refused_and_not_counted(bad):
-    events, report = _run([[bad], _finish()])
-    assert not events[1].ok
-    assert report.ideas_tried == 0 and report.insights == []
-
-
-def test_repeats_and_failed_ideas_cannot_be_put_forward():
-    events, report = _run([[_link(second="noise"), _link(second="noise")], _finish("i1"), _finish()])
-    assert [e.ok for e in events if e.kind == "step"] == [True, False, False]
-    assert report.ideas_tried == 1 and report.insights == []
+def test_unusable_answers_are_refused_and_the_pattern_is_still_reported(bad):
+    events, insights = _run(Agents(predict=bad))
+    refused = [e for e in events if not e.ok]
+    assert refused and all(e.by == "agent" for e in refused)
+    assert insights[RIVER].status == "held_up"
 
 
 def test_invented_numbers_are_withheld():
-    _, report = _run([[_link()], _finish("i1", meaning="It explains 87% of floods.")])
-    assert report.insights[0].meaning is None
+    conclude = call("conclude", explanation="It explains 87% of floods.", would_disprove="No link.", interest="obvious")
+    _, insights = _run(Agents(conclude=conclude))
+    assert insights[RIVER].explanation is None and insights[RIVER].would_disprove == "No link."
 
 
-def test_running_out_still_puts_the_best_forward():
-    _, report = _run([[_link()], [_link(second="noise")]], budget=Budget(max_rounds=2))
-    assert [i.idea for i in report.insights] == ["i1"]
-
+def test_without_a_model_or_money_the_patterns_are_still_reported():
     def broken(messages, tools) -> ModelTurn:
         raise ModelUnavailable
 
-    assert list(find_insights(_table(), Budget(), broken))[-1].kind == "failed"
+    _, insights = _run(broken)
+    assert insights[RIVER].status == "held_up" and insights[RIVER].explanation is None
+
+    # Each agent has an equal share, and stops once it is spent.
+    events, insights = _run(Agents(cost_usd=0.05), budget=Budget(max_cost_usd=0.01))
+    assert insights[RIVER].status == "held_up" and insights[RIVER].explanation is None
+    agents = {e.investigator for e in events if e.by == "agent"}
+    assert events[-1].cost_usd == pytest.approx(0.05 * len(agents))
+
+
+def test_a_fault_in_one_agent_is_not_swallowed():
+    def faulty(messages, tools) -> ModelTurn:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        _run(faulty)
+
+
+def test_two_smooth_trends_are_not_called_a_link():
+    frame = pd.DataFrame(
+        {"a": np.arange(300) + np.random.default_rng(1).normal(0, 1, 300), "b": np.arange(300) * 2.0 + 1},
+        index=pd.period_range("2000-01", periods=300, freq="M").astype(str),
+    )
+    assert link(frame, "a", "b", 0).outcome == "cannot_tell"
 
 
 def test_noise_rarely_looks_like_a_pattern():
@@ -136,3 +210,17 @@ def test_noise_rarely_looks_like_a_pattern():
         frame = pd.DataFrame({"a": _wander(rng, 0.9), "b": _wander(rng, 0.9)}, index=index).head(264)
         fooled += [link(frame, "a", "b", 3).p < 0.05, season(frame, "a", 5).p < 0.05, trend(frame, "a").p < 0.05]
     assert (fooled <= 14).all(), fooled
+
+
+def test_order_is_claimed_only_when_one_column_leads():
+    wrong = right = 0
+    index = pd.period_range("2000-01", periods=MONTHS, freq="M").astype(str)
+    for seed in range(60):
+        rng = np.random.default_rng([6, seed])
+        x = _wander(rng)
+        frame = pd.DataFrame({
+            "x": x, "same": x + _wander(rng), "later": np.roll(x, 3) + _wander(rng),
+        }, index=index).iloc[3:]
+        wrong += order(frame, "x", "same").p < 0.05
+        right += order(frame, "x", "later").outcome == "yes" and order(frame, "later", "x").size < 0
+    assert wrong <= 9 and right >= 57, (wrong, right)
