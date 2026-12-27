@@ -379,6 +379,39 @@ lower than the regression says.
 - **For the write-up**: we never asked what happened on those days. Studies 1 to 3 showed that this model
   does what it is asked and skips the rest.
 
+### F40. Trying everything makes nothing up, but misses real effects that one good guess would find
+*Measured on made-up data, 900 tables, 2026-12-27.* When code tries every experiment, the bar must be stricter,
+or flukes get through. With that bar the search never kept anything about the column that had no effect. But it
+found fewer of the planted effects than trying only the right experiment does (F31):
+
+| Planted | Full search finds it | The right try alone |
+|---|---|---|
+| Delay | 98% | 100% |
+| Differs by time of year | 93% | 100% |
+| Two columns together | 73% | 100% |
+| Curve | 53% | 99% |
+| Differs by another column | 38% | 91% |
+
+- **For the write-up**: this is the case for an agent. Knowing where to look means fewer tries, and fewer tries
+  mean weaker effects can be believed. Whether a real agent guesses well enough is not yet known.
+- **Limits**: the two columns differ a little. The search also asks that a change beat leaving the column out,
+  and the fit is the newer one (F42).
+- **Source**: `python3 -m studies.supporting.a_full_search`
+
+### F41. A change can look like a discovery by undoing harm
+*Observed on bikes up to 1 May 2012, 2026-12-27.* The search kept "humidity counts 1 hour later", and it held up
+on the later period. But humidity as it stood made predictions worse (typical miss 56.6 to 58.0 rides), and the
+delay only undid most of that (56.8). Leaving humidity out did as well. The page said the delay held up and, further
+down, that humidity did not matter. A change must now also beat leaving the column out.
+- **For the write-up**: "better than before" is only as good as the before.
+
+### F42. The fit is faster now, and its numbers moved a little
+*2026-12-27.* A full search needed a quicker fit. The first quick version changed results, because in one year of
+bikes each month appears once: leaving out January means guessing January. The old fit guessed it was like
+the first month; the new one guesses an average month. On climate no verdict changed in 148 comparisons. On
+bikes 7 of 86 near the line did. On the days the five practice agents used, the full search now goes 81, 64, 58
+and stops. So F35 to F38 used the old fit, and their numbers differ from today's by a ride or two.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

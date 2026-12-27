@@ -8,10 +8,11 @@ const JUDGED = { ...base, seq: 1, kind: "step", by: "agent", tool: "leave_out", 
 const REGRESSION = { ...base, seq: 2, kind: "step", by: "code", tool: "regression", summary: "Typical miss 0.8.", result: { says: ["When heat is high, sales tends to be higher."], worst_periods: ["1976: 0.2 lower than the regression says"] } };
 const TRIED = { ...base, seq: 3, kind: "step", by: "agent", tool: "delay", why: "Rain takes time.", summary: "Kept: clearly better.", result: { kept: true, change: "rain counts 2 months later" } };
 const REFUSED = { ...base, seq: 4, kind: "step", by: "agent", tool: "curve", ok: false, summary: "You already tried that." };
-const claim = (status: string, headline: string) => ({ status, about: "column", headline, detail: `Detail of ${headline}` });
+const claim = (status: string, headline: string, meaning: string | null = null) => ({ status, about: "column", headline, detail: `Detail of ${headline}`, meaning });
+const odd = (when: string, event: string | null, sure: string) => ({ when, miss: "0.2 lower than the regression says", seen: "In rain.", event, sure });
 const ANSWER = {
   ...base, seq: 5, kind: "explanation", by: "code", tool: null,
-  explanation: { target: "sales", headline: "1 column clearly goes with sales.", detail: "Typical miss 0.5.", claims: [claim("held_up", "Heat."), claim("no_clear_sign", "Chess.")], left_out: ["queues"], experiments: 1, kept: 1, explored: "1960 to 1999", held_back: "2000 to 2019", explanation: "A guess.", would_disprove: null },
+  explanation: { target: "sales", headline: "1 column clearly goes with sales.", detail: "Typical miss 0.5.", odd_periods: [odd("1976", "A drought.", "know"), odd("1981", "A strike.", "guess"), odd("1990", null, "know")], claims: [claim("held_up", "Heat.", "People buy more in summer."), claim("no_clear_sign", "Chess.")], left_out: ["queues"], experiments: 1, kept: 1, explored: "1960 to 1999", held_back: "2000 to 2019", explanation: "A guess.", would_disprove: null },
 };
 
 async function run(events: unknown[], status = 200) {
@@ -48,6 +49,15 @@ it("shows each experiment as it happens, with the agent’s reason, and says whe
   expect(steps.join(" ")).toMatch(/Tried: rain counts 2 months later Agent.*Rain takes time\..*Kept: clearly better\./);
   expect(steps.join(" ")).toMatch(/Not used: You already tried that\./);
   expect(screen.getByRole("alert").textContent).toMatch(/broke off/);
+});
+
+it("marks everything the agent only thinks as unchecked", async () => {
+  await run([ANSWER]);
+  const text = screen.getByRole("region", { name: "Answer" }).textContent;
+  expect(text).toMatch(/What the agent thinks it means: People buy more in summer\./);
+  expect(text).toMatch(/1976.*In rain\..*says it remembers this, not checked: A drought\./);
+  expect(text).toMatch(/1981.*guess, not checked: A strike\./);
+  expect(text).toMatch(/1990.*had no idea what happened\./);
 });
 
 it("says when it cannot start", async () => {

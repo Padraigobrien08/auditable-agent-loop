@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
+from analyst.explain import Chooser
 from backend.api.routes.what_if import stream_events
 from backend.config.settings import get_settings
 from backend.services.insights_service import start_explaining, start_search
@@ -19,6 +20,10 @@ def search_for_insights(dataset: str) -> StreamingResponse:
 
 
 @router.post("/{dataset}/explain/{target}", response_class=StreamingResponse)
-def explain_column(dataset: str, target: str) -> StreamingResponse:
-    """What goes with one column. Streams one JSON event per line, as each experiment finishes."""
-    return stream_events(f"{dataset}/{target}", lambda: start_explaining(dataset, target, get_settings()))
+def explain_column(dataset: str, target: str, chooser: Chooser = "code") -> StreamingResponse:
+    """
+    What goes with one column. Streams one JSON event per line, as each step finishes.
+
+    ``chooser`` is who picks the experiments: code, which tries them all, or the agent, which picks four.
+    """
+    return stream_events(f"{dataset}/{target}", lambda: start_explaining(dataset, target, chooser, get_settings()))

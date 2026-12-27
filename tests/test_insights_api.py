@@ -66,7 +66,7 @@ def test_temperature_goes_with_co2_and_el_nino(client, monkeypatch):
     plays = [call("delay", column="el_nino", months=n) for n in (3, 4, 5, 6)]
     monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Agent(plays, results=(), cost_usd=0.001))
     app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=1.0)
-    events = [json.loads(line) for line in app.post(EXPLAIN).text.splitlines()]
+    events = [json.loads(line) for line in app.post(f"{EXPLAIN}?chooser=agent").text.splitlines()]
     answer = events[-1]["explanation"]
     held = {c["headline"]: c["detail"] for c in answer["claims"] if c["status"] == "held_up"}
     assert set(held) == {
@@ -76,3 +76,11 @@ def test_temperature_goes_with_co2_and_el_nino(client, monkeypatch):
     # Known to be true, and still not shown: anything that rises smoothly would fit as well.
     assert "anything else with a trend would fit as well" in held["When CO2 is high, global temperature tends to be higher."]
     assert events[-1]["cost_usd"] == pytest.approx(0.006)
+
+
+def test_a_full_search_finds_nothing_more_in_climate(client, monkeypatch):
+    monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Agent(results=()))
+    app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=1.0)
+    answer = json.loads(app.post(EXPLAIN).text.splitlines()[-1])["explanation"]
+    assert (answer["experiments"], answer["kept"], len(answer["odd_periods"])) == (74, 0, 6)
+    assert app.post(f"{EXPLAIN}?chooser=nobody").status_code == 422

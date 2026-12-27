@@ -1,6 +1,6 @@
 "use client";
 
-import { columnLabel, type Claim, type Explanation, type InvestigationEvent } from "@/lib/investigation-events";
+import { columnLabel, type Claim, type Explanation, type InvestigationEvent, type OddPeriod } from "@/lib/investigation-events";
 import { useLiveRun } from "@/lib/use-live-run";
 
 const GROUPS: { status: Claim["status"]; title: string }[] = [
@@ -9,6 +9,12 @@ const GROUPS: { status: Claim["status"]; title: string }[] = [
   { status: "did_not_hold", title: "Didn’t hold up" },
   { status: "no_clear_sign", title: "No clear sign it matters" },
 ];
+
+const SURE: Record<OddPeriod["sure"], string> = {
+  know: "The agent says it remembers this, not checked:",
+  guess: "The agent’s guess, not checked:",
+  no_idea: "The agent had no idea what happened.",
+};
 
 const DIRECTIONS: Record<string, string> = {
   cause: "could affect it",
@@ -22,6 +28,9 @@ function title(step: InvestigationEvent): string {
   if (step.tool === "regression") return "Started with a simple regression";
   if (step.tool === "look") return "Looked again at what it misses";
   if (step.tool === "conclude") return "Summed up";
+  if (step.tool === "search") return "Tried every experiment";
+  if (step.tool === "explain_results") return "What do the results mean?";
+  if (step.tool === "name_events") return "What happened in the periods it got most wrong?";
   const change = step.result.change as string | undefined;
   return change ? `Tried: ${change}` : "Tried an experiment";
 }
@@ -92,12 +101,35 @@ function Answer({ answer }: Readonly<{ answer: Explanation }>) {
                 <li key={claim.headline} className="border-t border-[var(--border)] py-4">
                   <p className={`max-w-[50ch] font-semibold ${status === "held_up" ? "text-xl" : ""}`}>{claim.headline}</p>
                   <p className="mt-1 max-w-[65ch] tabular-nums">{claim.detail}</p>
+                  {claim.meaning ? (
+                    <p className="mt-2 max-w-[65ch]">
+                      <span className="text-[var(--muted)]">What the agent thinks it means:</span> {claim.meaning}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </div>
         ) : null;
       })}
+      {answer.odd_periods.length ? (
+        <div className="mt-8">
+          <h3 className="text-[13px] font-medium text-[var(--muted)]">What it got most wrong</h3>
+          <ul className="mt-2">
+            {answer.odd_periods.map((period) => (
+              <li key={period.when} className="border-t border-[var(--border)] py-4">
+                <p className="font-semibold">{period.when}</p>
+                <p className="mt-1 max-w-[65ch] tabular-nums">
+                  {period.miss}. {period.seen}
+                </p>
+                <p className="mt-1 max-w-[65ch]">
+                  <span className="text-[var(--muted)]">{SURE[period.event ? period.sure : "no_idea"]}</span> {period.event}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {answer.explanation ? (
         <p className="mt-6 max-w-[65ch]">
           <span className="text-[var(--muted)]">The agent’s explanation, not proven:</span> {answer.explanation}

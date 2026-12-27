@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from analyst import Budget, Column, Table, explain
+from analyst.explain import Chooser
 from analyst.investigator import ModelTurn, ModelUnavailable
 from analyst.patterns import IdeaError
-from analyst.regression import HOUR_OF_DAY, TIME_OF_YEAR, Change, Regression, Spec
+from analyst.regression import _PULL, HOUR_OF_DAY, TIME_OF_YEAR, Change, Regression, Spec, _fits
 from tests.analyst.scripted import call
 
 
@@ -38,10 +40,17 @@ def _table() -> Table:
     return Table(frame, {c: Column(c, "units", f"Monthly {c}") for c in frame})
 
 
+def _bare(answer):
+    """The helper adds a "why", which these tools do not take."""
+    return type(answer)(answer.id, answer.name, json.dumps({k: v for k, v in json.loads(answer.arguments).items() if k != "why"}))
+
+
 class Agent:
     """Judges ``results`` to be results of the target, then tries ``plays`` in order."""
 
-    def __init__(self, plays=(), results=("queues",), cost_usd: float = 0.0, explanation: str = "A guess.") -> None:
+    def __init__(self, plays=(), results=("queues",), cost_usd: float = 0.0, explanation: str = "A guess.",
+                 event: str = "The big parade.") -> None:
+        self._event = event
         self._plays, self._results, self._cost, self._explanation = iter(plays), results, cost_usd, explanation
         self.told: list[str] = []
 
@@ -53,8 +62,14 @@ class Agent:
                 c: {"reason": "Because.", "direction": p["properties"]["direction"]["enum"][1 if c in self._results else 0]}
                 for c, p in asked["parameters"]["properties"].items()
             })
-            answer = type(answer)(answer.id, answer.name, json.dumps(
-                {k: v for k, v in json.loads(answer.arguments).items() if k != "why"}))
+            answer = _bare(answer)
+        elif asked["name"] == "explain_results":
+            answer = _bare(call("explain_results", **{name: f"Meaning of {name}." for name in asked["parameters"]["properties"]}))
+        elif asked["name"] == "name_events":
+            answer = _bare(call("name_events", **{
+                name: {"event": self._event, "sure": sure} for name, sure in
+                zip(asked["parameters"]["properties"], ("know", "guess", *["no_idea"] * 4), strict=False)
+            }))
         elif asked["name"] == "conclude":
             answer = call("conclude", explanation=self._explanation, would_disprove="The opposite.")
         else:
@@ -68,8 +83,8 @@ WRONG = call("curve", column="chess")
 ALSO_WRONG = call("together", column="heat", by="chess")
 
 
-def _run(agent, budget: Budget | None = None, table: Table | None = None):
-    events = list(explain(table or _table(), "sales", budget or Budget(), agent))
+def _run(agent, budget: Budget | None = None, table: Table | None = None, chooser: Chooser = "agent"):
+    events = list(explain(table or _table(), "sales", budget or Budget(), agent, chooser))
     assert [e.seq for e in events] == list(range(1, len(events) + 1))
     return events, events[-1].explanation
 
@@ -212,3 +227,82 @@ def test_large_sizes_are_written_out():
     from analyst.explain import _figures
 
     assert [_figures(n, 2) for n in (0.1234, 7.26, 373.4, 12345.0)] == ["0.12", "7.3", "370", "12,000"]
+
+
+def _plain_fit(terms, y, use):
+    """The same fit written the slow way, from the rows themselves."""
+    pull = np.zeros((12, terms.shape[1]))
+    pull[np.arange(12), np.arange(1, 13)] = np.sqrt(_PULL)
+
+    def solve(x, target):
+        return np.linalg.lstsq(np.vstack([x, pull]), np.append(target, np.zeros(12)), rcond=None)[0]
+
+    miss = y - terms @ solve(terms[use], y[use])
+    pairs = np.flatnonzero(use[1:] & use[:-1]) + 1
+    carried = np.clip(miss[pairs] @ miss[pairs - 1] / (miss[pairs - 1] @ miss[pairs - 1]), 0, 0.95)
+    return solve(terms[pairs] - carried * terms[pairs - 1], y[pairs] - carried * y[pairs - 1])
+
+
+def test_the_quick_fit_matches_the_plain_one_even_when_a_month_was_never_seen():
+    table = _hours()
+    regression = Regression(table.frame, "sales", len(table.explored), "hour")
+    terms = regression._terms(Spec(("workday", "wet")).plus(Change("split", "workday", HOUR_OF_DAY)))
+    y = table.frame["sales"].to_numpy(float)
+    known = regression._known(terms, y)
+    # Leaves out all of January, which this table has only once, then a stretch in the middle, then the end.
+    stretches = [slice(0, 31 * 24), slice(2000, 2400), slice(4500, len(table.explored))]
+    for out, quick in zip(stretches, _fits(terms, y, known, stretches), strict=True):
+        use = known.copy()
+        use[out] = False
+        np.testing.assert_allclose(terms[out][:300] @ quick, terms[out][:300] @ _plain_fit(terms, y, use), rtol=1e-6)
+
+
+def test_code_can_try_every_experiment_and_the_agent_says_what_they_mean():
+    events, answer = _run(Agent(), chooser="code")
+    searches = [e for e in events if e.tool == "search"]
+    kept = [e.result["change"] for e in searches if e.result["kept"]]
+    # What was planted is found, and nothing else in three columns' worth of experiments.
+    assert set(kept) == {"the effect of heat depends on the time of year", "rain counts 2 months later"}
+    assert not searches[-1].result["kept"] and all(e.by == "code" for e in searches)
+    assert answer.experiments == sum(e.result["tried"] for e in searches) > 100 and answer.kept == 2
+    meanings = {c.headline: c.meaning for c in answer.claims if c.about == "change"}
+    assert sorted(m for m in meanings.values() if m) == ["Meaning of result_1.", "Meaning of result_2."]
+
+
+def test_the_agent_is_asked_what_happened_and_how_sure_it_is():
+    agent = Agent()
+    _, answer = _run(agent, table=_hours(), chooser="code")
+    odd = answer.odd_periods
+    assert [(p.event, p.sure) for p in odd] == [("The big parade.", "know"), ("The big parade.", "guess"), *[(None, "no_idea")] * 4]
+    assert re.fullmatch(r"[A-Z][a-z]+day \d+ [A-Z][a-z]+ 2020", odd[0].when)
+    assert re.fullmatch(r"(On working days|On other days), (in rain|when dry)\.", odd[0].seen)
+    assert odd[0].when in agent.told[-1]
+
+
+def test_an_event_with_an_invented_number_is_withheld():
+    _, answer = _run(Agent(event="A parade of 40,000 people."), chooser="code")
+    assert answer.odd_periods[0].event is None
+
+
+def test_the_search_goes_on_without_a_model():
+    def down(messages, tools):
+        raise ModelUnavailable("down")
+
+    _, answer = _run(down, chooser="code")
+    # Nobody has said that queues are a result of sales, so they explain it all and nothing else helps.
+    assert (answer.experiments, answer.kept, answer.left_out) == (74, 0, [])
+    assert answer.explanation is None and answer.odd_periods == []
+    _, empty = _run(Agent(results=("heat", "rain", "chess", "queues")), chooser="code")
+    assert (empty.claims, empty.experiments) == ([], 0)
+
+
+def test_a_change_that_only_undoes_a_columns_harm_is_not_a_discovery():
+    # On the first 324 days humidity makes the bike predictions worse, and delaying it undoes that.
+    frame = pd.read_csv(Path(__file__).parents[2] / "demo/datasets/bikes.csv", index_col="hour", nrows=324 * 24)
+    regression = Regression(frame, "rides", len(frame), "hour")
+    spec = Spec(tuple(c for c in frame if c != "rides"))
+    spec = spec.plus(Change("split", "workday", HOUR_OF_DAY)).plus(Change("split", "temperature", HOUR_OF_DAY))
+    later = Change("delay", "humidity", delay=1)
+    assert regression.compare(spec, spec.plus(later)).better
+    assert not regression.needed(spec, later)
+    assert regression.needed(spec, Change("split", "days_open", HOUR_OF_DAY))

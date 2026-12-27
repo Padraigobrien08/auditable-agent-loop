@@ -53,6 +53,17 @@ export type Claim = {
   about: "column" | "change";
   headline: string;
   detail: string;
+  /** The agent's words, which code cannot check. */
+  meaning: string | null;
+};
+
+export type OddPeriod = {
+  when: string;
+  miss: string;
+  seen: string;
+  event: string | null;
+  /** The agent's own word for how sure it is. */
+  sure: "know" | "guess" | "no_idea";
 };
 
 export type Explanation = {
@@ -60,6 +71,7 @@ export type Explanation = {
   headline: string;
   detail: string;
   claims: Claim[];
+  odd_periods: OddPeriod[];
   left_out: string[];
   experiments: number;
   kept: number;

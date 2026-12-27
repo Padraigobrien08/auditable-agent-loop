@@ -12,6 +12,7 @@ from functools import lru_cache
 import pandas as pd
 
 from analyst import Budget, Column, Event, Table, explain, find_insights
+from analyst.explain import Chooser
 from backend.config.settings import Settings
 from backend.services import analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
@@ -56,11 +57,12 @@ def start_search(slug: str, settings: Settings) -> Iterator[Event]:
     )
 
 
-def start_explaining(slug: str, target: str, settings: Settings) -> Iterator[Event]:
+def start_explaining(slug: str, target: str, chooser: Chooser, settings: Settings) -> Iterator[Event]:
     """The same, for what goes with one column."""
     table = _table(slug)
     if target not in table.columns:
         raise DatasetNotFound(f"{slug}/{target}")
     return analyst_service.run_live(
-        f"explain {target}", settings, lambda model, limit: explain(table, target, Budget(max_cost_usd=limit), model)
+        f"explain {target}", settings,
+        lambda model, limit: explain(table, target, Budget(max_cost_usd=limit), model, chooser),
     )

@@ -87,6 +87,20 @@ class Claim(_Record):
     about: Literal["column", "change"]
     headline: str = Field(description="Written by code from the numbers, never by the model.")
     detail: str
+    #: What the agent thinks it means, which code cannot check.
+    meaning: str | None = None
+
+
+class OddPeriod(_Record):
+    """A day, or a year, that the regression got badly wrong, and what the agent says happened."""
+
+    when: str
+    miss: str
+    #: What the table itself says about it.
+    seen: str
+    event: str | None = None
+    #: The agent's own word for how sure it is. Code has not checked it.
+    sure: Literal["know", "guess", "no_idea"] = "no_idea"
 
 
 class Explanation(_Record):
@@ -96,6 +110,7 @@ class Explanation(_Record):
     headline: str = Field(description="Written by code from the numbers, never by the model.")
     detail: str
     claims: list[Claim] = []
+    odd_periods: list[OddPeriod] = []
     #: Columns the agent judged to be results of the target, which the regression therefore leaves out.
     left_out: list[str] = []
     experiments: int = 0

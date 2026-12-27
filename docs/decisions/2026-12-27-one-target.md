@@ -21,10 +21,14 @@ each worked alone on a link. A single target needs far fewer judgements.
 2. **The agent says of each other column whether it could be a result of the target.** Results are left out,
    because they make a regression look good and mean nothing.
 3. **Code fits a plain regression** on the rest, and shows where it misses.
-4. **The agent picks one experiment**: a delay, a curve, two columns acting together, or an effect that
-   differs between two groups of months. Four in all, one at a time.
-5. **Code keeps it only if it predicts years left out of the fit clearly better.**
-6. **Code tests what is left once** on the last third of the months, stricter the more claims there are.
+4. **Code tries every experiment** (a delay, a curve, two columns acting together, or an effect that differs
+   between groups), keeps the best, and looks again, up to four times. The bar is stricter the more it tries.
+   In the other mode, `?chooser=agent`, the agent picks four, one at a time.
+5. **Code keeps a change only if it predicts time left out of the fit clearly better**, both than before and
+   than leaving the column out altogether.
+6. **The agent says what code can't know**: what each result means, and what happened in the six periods the
+   regression got most wrong, with how sure it is. The page marks all of it as not checked.
+7. **Code tests what is left once** on the last third of the months, stricter the more claims there are.
 
 It says what goes together, not what causes what.
 
@@ -41,6 +45,9 @@ rows, because leaving years out and holding a third back both use them up.
    nothing to find (F33, F34).
 2. A second dataset where effects are known to differ between rows. *Checked 2026-12-27:* hourly bike rides
    in Washington DC have plenty to find (F35, F36). *Built 2026-12-27:* the loop handles hourly rows, an effect
-   can differ by hour of the day, and bikes are the first example at `/explain`. Not yet run with a real model.
-3. A study: does the agent choose better experiments than a script that tries them all?
+   can differ by hour of the day, and bikes are the first example at `/explain`. *Practice, five real
+   runs:* the agent found the biggest effect at once, then stalled (F38, F39). *Changed after that:* code now
+   does the searching by default and the agent does the explaining. That mode has not met a real model yet.
+3. A study on the unseen days: does the agent choose better experiments than a script that tries them all?
+   The script never makes anything up but misses more (F40), so a good guesser could win.
 4. The target from a person's question, and several agents trying different next steps side by side.

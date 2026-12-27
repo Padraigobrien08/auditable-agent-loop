@@ -9,6 +9,7 @@ Orcutt's method). A row is a month or an hour.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -25,6 +26,9 @@ TIME: dict[Every, str] = {"month": TIME_OF_YEAR, "hour": HOUR_OF_DAY}
 #: How many rows can be alike by more than the last one. For hours, a week.
 _ALIKE_FOR: dict[Every, int] = {"month": 24, "hour": 168}
 _BLOCKS = 10
+#: Where ``_terms`` puts the twelve months, and a pull towards the average month too weak to matter. It
+#: settles what the rows cannot: a month that was never in the fit counts as an average one.
+_MONTHS, _PULL = slice(1, 13), 0.01
 #: The two halves of the year for a split: November to April, and May to October.
 _COOL_MONTHS = (11, 12, 1, 2, 3, 4)
 
@@ -95,10 +99,16 @@ class Regression:
     #: Half the change in each column that an effect is given for.
     _half: pd.Series = field(init=False)
     _yes_or_no: set[str] = field(init=False)
+    _month: np.ndarray = field(init=False)
+    _hour: np.ndarray | None = field(init=False, default=None)
     _known_fits: dict[Spec, np.ndarray] = field(init=False, default_factory=dict)
+    _known_predictions: dict[Spec, np.ndarray] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
         early = self.frame.iloc[: self.explored]
+        self._month = months(self.frame).month.to_numpy()
+        if self.every == "hour":
+            self._hour = pd.DatetimeIndex(self.frame.index).hour.to_numpy()
         self._centre, self._spread = early.mean(), early.std()
         # A yes or no column goes all the way from one to the other, and half its rows need not be yes.
         two, ends = early.nunique() == 2, (early.min() + early.max()) / 2
@@ -119,14 +129,14 @@ class Regression:
 
     def left_out(self, spec: Spec) -> np.ndarray:
         """What each explored month would be, from a fit that never saw the years around it."""
-        terms, y = self._terms(spec), self._y()
-        known = self._known(terms, y)
-        out = np.full(len(y), np.nan)
-        for block in np.array_split(np.arange(self.explored), _BLOCKS):
-            fit = known.copy()
-            fit[block] = False
-            out[block] = terms[block] @ _fit(terms, y, fit)
-        return out
+        if spec not in self._known_predictions:
+            terms, y = self._terms(spec), self._y()
+            blocks = [slice(b[0], b[-1] + 1) for b in np.array_split(np.arange(self.explored), _BLOCKS)]
+            out = np.full(len(y), np.nan)
+            for block, beta in zip(blocks, _fits(terms, y, self._known(terms, y), blocks), strict=True):
+                out[block] = terms[block] @ beta
+            self._known_predictions[spec] = out
+        return self._known_predictions[spec]
 
     def later(self, spec: Spec) -> np.ndarray:
         """What each held-back month would be, from a fit on every explored month."""
@@ -146,6 +156,45 @@ class Regression:
         old, new = old[both], new[both]
         return Verdict(gain > 0 and p / 2 < 0.05, p / 2 if gain > 0 else 1 - p / 2, _typical(old), _typical(new))
 
+    def experiments(self, spec: Spec) -> Iterator[Change]:
+        """Every experiment that could be tried next, each once."""
+        seen = {self.standard(c) for c in spec.changes}
+        for column in spec.columns:
+            others = [c for c in spec.columns if c != column]
+            for change in (
+                *(Change("delay", column, delay=d) for d in range(LONGEST_DELAY + 1)), Change("curve", column),
+                *(Change("split", column, by) for by in (TIME[self.every], *others)),
+                *(Change("together", column, by) for by in others),
+            ):
+                try:
+                    spec.plus(change)
+                    standard = self.standard(change)
+                except IdeaError:
+                    continue
+                if standard not in seen:
+                    seen.add(standard)
+                    yield change
+
+    def needed(self, spec: Spec, change: Change) -> bool:
+        """
+        Whether the columns in a change are worth having once it is made.
+
+        A column can do harm as it stands. A change that only undoes the harm looks like a discovery, when
+        leaving the column out would do as well.
+        """
+        after = spec.plus(change)
+        return all(self.compare(after.without(c), after).better for c in (change.column, change.by) if c in spec.columns)
+
+    def best(self, spec: Spec) -> tuple[int, list[tuple[Change, Verdict]]]:
+        """
+        Try every experiment. Returns how many that was, and those that clearly help, best first.
+
+        The more that are tried, the more pass by luck, so each must pass a stricter test (Bonferroni's).
+        """
+        tried = [(change, self.compare(spec, spec.plus(change))) for change in self.experiments(spec)]
+        clear = [(c, v) for c, v in tried if v.p * len(tried) < 0.05 and self.needed(spec, c)]
+        return len(tried), sorted(clear, key=lambda t: t[1].after)
+
     def misses(self, spec: Spec) -> pd.Series:
         """Actual minus predicted, for explored months left out of the fit."""
         return pd.Series(self._y() - self.left_out(spec), index=self.frame.index).iloc[: self.explored].dropna()
@@ -162,7 +211,7 @@ class Regression:
 
     def by_hour(self, spec: Spec, column: str) -> pd.Series:
         """The effect at each hour of the day."""
-        return pd.Series(self._gap(spec, column)).groupby(self._hour()[: self.explored]).mean()
+        return pd.Series(self._gap(spec, column)).groupby(np.asarray(self._hour)[: self.explored]).mean()
 
     def _gap(self, spec: Spec, column: str) -> np.ndarray:
         beta, half = self._coefficients(spec), self._half[column]
@@ -172,7 +221,7 @@ class Regression:
     def high(self, spec: Spec, by: str) -> np.ndarray:
         """Rows where ``by`` is above its middle value, or is yes, or that fall in November to April."""
         if by == TIME_OF_YEAR:
-            return np.isin(months(self.frame).month, _COOL_MONTHS)
+            return np.isin(self._month, _COOL_MONTHS)
         return self.frame[by].shift(spec.delay(by)).to_numpy(float) > self._middle[by]
 
     # --- plumbing ---------------------------------------------------------------------
@@ -183,13 +232,10 @@ class Regression:
     def _known(self, terms: np.ndarray, y: np.ndarray) -> np.ndarray:
         return ~np.isnan(terms).any(axis=1) & ~np.isnan(y) & (np.arange(len(y)) < self.explored)
 
-    def _hour(self) -> np.ndarray:
-        return pd.DatetimeIndex(self.frame.index).hour.to_numpy()
-
     def _coefficients(self, spec: Spec) -> np.ndarray:
         if spec not in self._known_fits:
             terms, y = self._terms(spec), self._y()
-            self._known_fits[spec] = _fit(terms, y, self._known(terms, y))
+            [self._known_fits[spec]] = _fits(terms, y, self._known(terms, y), [slice(0, 0)])
         return self._known_fits[spec]
 
     def _terms(self, spec: Spec, moved: dict[str, float] | None = None) -> np.ndarray:
@@ -198,9 +244,8 @@ class Regression:
             c: ((self.frame[c].shift(spec.delay(c)) + (moved or {}).get(c, 0.0) - self._centre[c]) / self._spread[c]).to_numpy(float)
             for c in spec.columns
         }
-        month = months(self.frame).month.to_numpy()
-        terms = [np.ones(len(month)), *((month == m).astype(float) for m in range(2, 13)), *x.values()]
-        hours = [(self._hour() == h).astype(float) for h in range(1, 24)] if self.every == "hour" else []
+        terms = [np.ones(len(self._month)), *((self._month == m).astype(float) for m in range(1, 13)), *x.values()]
+        hours = [] if self._hour is None else [(self._hour == h).astype(float) for h in range(1, 24)]
         terms += hours
         for change in dict.fromkeys(c for c in spec.changes if c.kind != "delay"):
             if change.kind == "curve":
@@ -219,12 +264,49 @@ class Regression:
         return np.column_stack(terms)
 
 
-def _fit(terms: np.ndarray, y: np.ndarray, use: np.ndarray) -> np.ndarray:
-    """Least squares, then again on what is new each month, given how much of a miss carries over."""
-    beta, *_ = np.linalg.lstsq(terms[use], y[use], rcond=None)
-    carried = _carried_over(np.where(use, y - terms @ beta, np.nan))
-    fresh = use & np.append(False, use[:-1])
-    beta, *_ = np.linalg.lstsq(_new(terms, carried)[fresh], _new(y, carried)[fresh], rcond=None)
+def _fits(terms: np.ndarray, y: np.ndarray, known: np.ndarray, left_out: list[slice]) -> list[np.ndarray]:
+    """
+    One fit for each stretch, using every known row outside it.
+
+    Least squares, then again on what is new in each row, given how much of a miss carries over. A fit
+    needs only sums over the rows, so each is the sum over all of them less the stretch left out.
+    """
+    table = np.column_stack([terms, y])
+    table[~known] = 0.0
+    # A row's news needs the row before it as well.
+    pair = known & np.append(False, known[:-1])
+    now = np.where(pair[:, None], table, 0.0)
+    last = np.where(pair[:, None], np.vstack([np.zeros(table.shape[1]), table[:-1]]), 0.0)
+    pull = np.zeros(table.shape[1])
+    pull[_MONTHS] = _PULL
+    whole = [table.T @ table, now.T @ now, last.T @ last, now.T @ last]
+    fits = []
+    for out in left_out:
+        # The first pair after the stretch reaches back into it.
+        touched = slice(out.start, out.stop + 1) if out.stop > out.start else out
+        parts = [table[out], *(rows[touched] for rows in (now, last))]
+        rows, nows, lasts, cross = (
+            total - part for total, part in
+            zip(whole, (parts[0].T @ parts[0], parts[1].T @ parts[1], parts[2].T @ parts[2], parts[1].T @ parts[2]), strict=True)
+        )
+        miss = np.append(-_solve(rows, whole[0], pull), 1.0)
+        carried = float(np.clip((miss @ cross @ miss) / (miss @ lasts @ miss), 0.0, 0.95))
+        fits.append(_solve(nows - carried * (cross + cross.T) + carried**2 * lasts, whole[0], pull))
+    return fits
+
+
+def _solve(sums: np.ndarray, whole: np.ndarray, pull: np.ndarray) -> np.ndarray:
+    """Least squares from the sums of products, the target being the last column."""
+    sums = sums + np.diag(pull)
+    squares = np.diag(sums)[:-1]
+    # Subtracting leaves a trace where a column is empty, such as a month that was left out altogether.
+    used = squares - pull[:-1] > 1e-9 * np.diag(whole)[:-1]
+    beta = np.zeros(len(squares))
+    size = np.sqrt(squares[used])
+    products, with_target = sums[:-1, :-1][np.ix_(used, used)], sums[:-1, -1][used]
+    # Columns are put on one scale first, so that only true copies of each other count as copies.
+    scaled, *_ = np.linalg.lstsq(products / np.outer(size, size), with_target / size, rcond=1e-10)
+    beta[used] = scaled / size
     return beta
 
 
