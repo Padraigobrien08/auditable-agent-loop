@@ -249,6 +249,20 @@ had no support, but this data does not show the opposite order clearly either.
 - **Repeat**: `python3 -m studies.supporting.which_comes_first`
 - **Do not claim**: that coming first means causing.
 
+### F25. Asked to test its explanation, the agent tested the same pattern again
+*Observed, 2026-12-27, five runs. Not a study.* Each agent had to say what its explanation predicts, and
+have code test that. In 26 of 30 cases it asked for the pattern it had just been given. That always
+passes, and looks like support. Making a step required, as in study 3, gets it done but not done well.
+- **Source**: `data/evaluation/insights/2026-12-27-climate-one-agent-per-pattern/`
+- **What changed**: code now refuses a test of the pattern itself.
+- **Do not claim**: that the change works. It has not been run with a real model.
+
+### F26. On the climate data the agents changed no result
+*Observed, 2026-12-27, the same five runs.* Code alone finds the six patterns and all hold up. With agents,
+the same six hold up. What they add is explanations, a doubt for each, and a view on what is obvious.
+- **Do not claim**: that they are useless, or that the explanations are right. This table has few common
+  causes to find. Study 4 needs data that has them.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -272,7 +286,8 @@ had no support, but this data does not show the opposite order clearly either.
 | Study 3, practice | 16 | $0.12 |
 | Study 3 | 240 | $1.84 |
 | Insights, first runs | 5 | $0.04 |
-| **Total** | **905** | **$5.94** (from unrounded figures) |
+| Insights, one agent a pattern | 5 | $0.07 |
+| **Total** | **910** | **$6.02** (from unrounded figures) |
 
 ## For the write-up
 

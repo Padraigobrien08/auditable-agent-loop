@@ -26,6 +26,7 @@ const STEPS: Record<string, string> = {
 const SUSPICIONS: Record<string, string> = {
   common_cause: "could be behind both",
   step_in_between: "a step in between",
+  result: "a result, not a cause",
   neither: "not behind it",
   cannot_tell: "can’t tell",
 };

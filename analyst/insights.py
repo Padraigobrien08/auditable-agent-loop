@@ -28,7 +28,7 @@ from .patterns import IdeaError, Test, link, order, season, swing, trend
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 MOST_PATTERNS = 8
 _HELD_BACK_SHARE = 1 / 3
 _LONGEST_DELAY = 12
@@ -50,9 +50,9 @@ unless a tool gave it to you.
 """
 
 #: Whether another column is behind a link. Code allows only for a common cause: allowing for a step
-#: in between would hide a real effect.
-Suspicion = Literal["common_cause", "step_in_between", "neither", "cannot_tell"]
-_SUSPICIONS: tuple[Suspicion, ...] = ("common_cause", "step_in_between", "neither", "cannot_tell")
+#: in between would hide a real effect, and allowing for a result can create a false one.
+Suspicion = Literal["common_cause", "step_in_between", "result", "neither", "cannot_tell"]
+_SUSPICIONS: tuple[Suspicion, ...] = ("common_cause", "step_in_between", "result", "neither", "cannot_tell")
 
 
 @dataclass(frozen=True)
@@ -328,12 +328,17 @@ class _Agent:
         if tool == "no_test":
             return "Nothing in this table can test that.", {}
         idea = _idea(self._table, tool, arguments)
+        if idea.about == self._case.idea.about:
+            raise ToolError(
+                "That is the pattern itself, so passing says nothing new. Test something else that must be true if your "
+                "explanation is right, or call no_test."
+            )
         test = idea.test(self._table.explored)
         self._case.tried += 1
         if test.outcome == "yes" and idea.kind == "link":
             # The agent's delay is a claim about order, so it has to pass the same check.
             idea = replace(idea, ordered=idea.delay > 0 and order(self._table.explored, idea.column, idea.second).outcome == "yes")
-        if test.outcome == "yes" and idea.about != self._case.idea.about:
+        if test.outcome == "yes":
             self._case.extra = (idea, test)
         words = {
             "yes": f"{self._words.headline(idea, test)} {self._words.size(idea, test)}",
@@ -537,14 +542,15 @@ def _suspects_tool(others: list[str]) -> list[dict[str, Any]]:
     return [_tool(
         "suspects",
         "Is another column really behind this pattern? For each one: common_cause if it drives both columns in the "
-        "pattern, step_in_between if the first column acts through it, neither, or cannot_tell. Do not guess.",
+        "pattern, step_in_between if the first column acts through it, result if one of them drives it, neither, or "
+        "cannot_tell. Do not guess.",
         {column: answer for column in others},
     )]
 
 
 def _prediction_tools(columns: list[str]) -> list[dict[str, Any]]:
     column = {"type": "string", "enum": columns}
-    why = _text("What you think explains the pattern, and what else must then be true in this table.")
+    why = _text("What you think explains the pattern, and what else must then be true in this table, besides the pattern itself.")
     return [
         _tool(
             "test_link",

@@ -165,6 +165,12 @@ def test_unusable_answers_are_refused_and_the_pattern_is_still_reported(bad):
     assert insights[RIVER].status == "held_up"
 
 
+def test_testing_the_pattern_itself_is_not_a_prediction():
+    events, insights = _run(Agents(predict=call("test_link", first="river", second="rain", months_later=1)))
+    mine = [e for e in events if e.investigator == insights[RIVER].investigator and e.tool == "test_link"]
+    assert mine and all(not e.ok and "the pattern itself" in e.summary for e in mine)
+
+
 def test_invented_numbers_are_withheld():
     conclude = call("conclude", explanation="It explains 87% of floods.", would_disprove="No link.", interest="obvious")
     _, insights = _run(Agents(conclude=conclude))

@@ -41,7 +41,8 @@ agent choosing where to look could do better.
 1. One agent on climate data. *Built and replaced 2026-12-27.*
 2. A few real runs, to see what it does. *Done 2026-12-27:* a script that tests everything found more
    (F22), and one insight had its order backwards (F23).
-3. Code finds the patterns and one agent investigates each. *Built 2026-12-27, run only with scripted agents.*
+3. Code finds the patterns and one agent investigates each. *Built 2026-12-27.* Five real runs changed no
+   result on the climate data (F25, F26), which has few common causes to find.
 4. **Study 4:** the script alone against the script with agents, on made-up data with known patterns and
    known common causes. If the agents do not remove more false explanations without removing real
    patterns, they come out, and the project is presented as a study of where agents help.
