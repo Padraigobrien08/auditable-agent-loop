@@ -25,6 +25,8 @@ All shops are generated, with a known true answer. The model is `gpt-5.4-mini` t
 7. In both studies the agent skipped what was left optional. The new version is asked directly about
    each column, and a person can overrule it. (F6, F11, F13, F15)
 8. Asked directly, the same model helped a great deal, and it was using what the names mean. (F17, F18)
+9. We then gave an agent the open-ended job of finding patterns with no question. In its first runs a
+   script that tests everything did better, for the same reason as in study 1. (F22, F23)
 
 ## Findings
 
@@ -219,6 +221,25 @@ is what exposed the first design.
 - **Do not claim**: that the app's insights are right 95% of the time. This is one kind of noise, and it
   says nothing about links that are real but have another explanation.
 
+### F22. Asked to explore, the agent stayed shallow, and a script found more
+*Observed, 2026-12-27, five runs. Not a study.* The agent tried 5 to 10 ideas a run. 17 of its 20
+insights held up on later years, but 10 of those were "temperature is rising" and "CO2 is rising". It
+never asked when CO2 is highest. A script that tests all 325 simple ideas, and corrects for that, found
+five patterns that all held up. They include that one, and the usual delay between El Niño and warming.
+- **Source**: `data/evaluation/insights/2026-12-27-climate-first-runs/`
+- **Repeat the script**: `python3 -m studies.supporting.testing_everything`
+- **Do not claim**: that a script always wins. This is one small table, where testing everything is easy.
+  The script also missed that CO2 is rising, and what clear air does once other columns are allowed for.
+
+### F23. A pattern can hold up and still be told backwards
+*Observed, 2026-12-27.* One run reported that the Pacific pattern comes a month before El Niño, and
+guessed that it sets El Niño up. It passed the test on later years. But the link is stronger the other way
+round at every delay from 1 to 6 months, in both halves, which is also the published view. Two smooth
+columns that move together will pass in either order.
+- **Source**: `run-02.jsonl` in the folder above. **Repeat**: as F22.
+- **Lead to follow**: code should compare both orders, and say "move together" when neither is clearly
+  stronger.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -241,7 +262,8 @@ is what exposed the first design.
 | Study 2 | 240 | $1.14 |
 | Study 3, practice | 16 | $0.12 |
 | Study 3 | 240 | $1.84 |
-| **Total** | **900** | **$5.91** (from unrounded figures) |
+| Insights, first runs | 5 | $0.04 |
+| **Total** | **905** | **$5.94** (from unrounded figures) |
 
 ## For the write-up
 

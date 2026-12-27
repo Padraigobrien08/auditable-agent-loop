@@ -25,7 +25,8 @@ say which patterns another column explains away, or why one matters, but it may 
 ## Steps
 
 1. One agent on climate data. *Built 2026-12-27, run only with scripted agents.*
-2. A few real runs, to see what it does.
+2. A few real runs, to see what it does. *Done 2026-12-27:* a script that tests everything found more
+   (F22), and one insight had its order backwards (F23).
 3. **Study 4:** agents against the script that tests everything, on made-up data with known patterns. If
    the agent does not find more real ones without more false ones, no more agents are added, and the
    project is presented as a study of where agents help.
