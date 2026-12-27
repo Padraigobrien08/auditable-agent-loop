@@ -1,0 +1,5 @@
+1 10 of 127 [('split', 'workday', 'hour_of_day', 63.9), ('split', 'temperature', 'hour_of_day', 76.1), ('split', 'days_open', 'hour_of_day', 78.5), ('split', 'wind', 'temperature', 80.7)]
+2 10 of 126 [('split', 'temperature', 'hour_of_day', 57.3), ('split', 'days_open', 'hour_of_day', 60.3), ('split', 'wind', 'temperature', 63.3), ('split', 'workday', 'temperature', 63.3)]
+3 11 of 125 [('split', 'days_open', 'hour_of_day', 55.5), ('split', 'workday', 'temperature', 56.0), ('delay', 'temperature', 1, 56.0), ('split', 'wind', 'temperature', 56.3)]
+4 9 of 124 [('split', 'workday', 'temperature', 54.3), ('delay', 'temperature', 1, 54.5), ('delay', 'humidity', 12, 54.6), ('split', 'wind', 'temperature', 54.6)]
+experiments run 502

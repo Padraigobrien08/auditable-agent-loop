@@ -359,6 +359,26 @@ fault too, and was not repeated.
 formulas. Over 2011 the web page's is typically 1.9 °C from an independent record, and the readme's 6.2 °C.
 - **Source**: `demo/datasets/bikes.md`
 
+### F38. The agent went almost straight to the biggest effect, then stopped getting anywhere
+*Practice, five real runs on bikes up to 1 May 2012, 2026-12-27.* All five found that the effect of a working
+day depends on the hour, on try 1, 2, 3, 2 and 2, out of 127 possible experiments. It cut the typical miss
+from 81 to 64 rides. After that one run of five tried the next best, temperature by hour (57). All five spent
+a try on rain and working days together, which never helped. They ended at 57, 63, 64, 64 and 64. A script
+that tries everything reaches 54 after four changes, using 502 experiments to the agent's four.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-practice/`
+- **Do not claim**: that the agent beats, or loses to, the script. These are practice runs on seen data, and
+  commuting is an easy guess.
+
+### F39. Shown days with storms, no agent recognised the event
+*Observed, the same five runs.* The worst days listed included 27 August 2011 (Hurricane Irene) and 29 October
+2011 (an early snowstorm). No agent named either. One guessed "rain or a storm" for 29 October. All five
+pointed to weekends instead, since two of the three listed days were Saturdays. That is half right: a
+Saturday's typical miss is larger, 45 rides against 27 to 36 on other days, but on average Saturdays are not
+lower than the regression says.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-practice/`
+- **For the write-up**: we never asked what happened on those days. Studies 1 to 3 showed that this model
+  does what it is asked and skips the rest.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -387,7 +407,8 @@ formulas. Over 2011 the web page's is typically 1.9 °C from an independent reco
 | Study 4, first practice | 20 | $0.22 |
 | Study 4, second practice | 20 | $0.24 |
 | Explain, first runs | 5 | $0.06 |
-| **Total** | **955** | **$6.54** (from unrounded figures) |
+| Explain, bikes practice | 5 | $0.05 |
+| **Total** | **960** | **$6.59** (from unrounded figures) |
 
 ## For the write-up
 

@@ -106,6 +106,15 @@ class Regression:
         self._middle = early.median().where(~two, ends)
         self._half = (self._spread / 2).where(~two, (early.max() - early.min()) / 2)
 
+    def standard(self, change: Change) -> Change:
+        """One form for experiments that come to the same thing, so none is run twice."""
+        if change.kind == "curve" and change.column in self._yes_or_no:
+            raise IdeaError(f"{change.column} is only ever yes or no, so its effect cannot be a curve.")
+        if change.kind == "together" or change.kind == "split" and change.by in self._yes_or_no:
+            first, second = sorted((change.column, change.by))
+            return Change("together", first, second)
+        return change
+
     # --- predictions ------------------------------------------------------------------
 
     def left_out(self, spec: Spec) -> np.ndarray:

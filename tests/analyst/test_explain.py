@@ -194,6 +194,14 @@ def test_an_effect_can_differ_by_hour_of_the_day():
     assert "one row for every hour" in told and "predicts weeks left out" in told
 
 
+def test_experiments_that_come_to_nothing_new_are_refused():
+    plays = [call("curve", column="wet"), call("split", column="wet", by="workday"), call("together", column="workday", by="wet"),
+             call("split", column="workday", by="wet"), *(call("delay", column="wet", hours=n) for n in (1, 2, 3))]
+    events, _ = _run(Agent(plays, results=()), table=_hours())
+    refused = [e.summary for e in events if not e.ok]
+    assert "only ever yes or no" in refused[0] and all("already tried" in s for s in refused[1:]) and len(refused) == 3
+
+
 def test_a_split_by_the_wrong_kind_of_time_is_refused():
     plays = [call("split", column="workday", by=TIME_OF_YEAR), *(call("delay", column="wet", hours=n) for n in (1, 2, 3, 4))]
     events, _ = _run(Agent(plays, results=()), table=_hours())

@@ -24,7 +24,7 @@ from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, 
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 MOST_EXPERIMENTS = 4
 _ALLOWED = 0.05
 _WORST_PERIODS = 3
@@ -134,7 +134,7 @@ class _Explainer(Conversation):
             raise ToolError(f"{self._target} is what you are explaining. Choose from {', '.join(self._spec.columns)}.")
         if change.by in TIME.values() and change.by != TIME[self._table.every]:
             raise ToolError(f"by must be {TIME[self._table.every]} or a column.")
-        if change in self._tried:
+        if self._regression.standard(change) in map(self._regression.standard, self._tried):
             tried = "; ".join(self._describe(c) for c in self._tried)
             raise ToolError(f"You already tried that. Tried so far: {tried}. Choose something else.")
         changed = self._spec.plus(change)
