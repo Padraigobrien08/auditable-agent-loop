@@ -308,19 +308,19 @@ const UNFINISHED: Record<Exclude<SavedRun["status"], "finished">, string> = {
   interrupted: "This run was cut off, most likely by a server restart. These are the steps it took.",
 };
 
-/** A run from the database. Nothing here calls a model. */
-export function SavedRunView({ run }: Readonly<{ run: SavedRun }>) {
+/** A run that is over. Nothing here calls a model. */
+export function SavedRunView({ run, note }: Readonly<{ run: SavedRun; note?: string }>) {
   const { items, playing, play, skip } = useReplay(run.events);
   return (
     <div>
       <p className="mb-4 max-w-[65ch] text-[var(--muted)]">
         {run.status === "finished"
-          ? `A saved run from ${savedOn(run.created_at)}. It cost $${run.cost_usd.toFixed(2)}.`
+          ? `${note ?? `A saved run from ${savedOn(run.created_at)}.`} It cost $${run.cost_usd.toFixed(2)}.`
           : UNFINISHED[run.status]}
       </p>
       {run.events.length ? (
         <button type="button" onClick={playing ? skip : play} className={BUTTON}>
-          {playing ? "Skip to the end" : "Watch it again"}
+          {playing ? "Skip to the end" : note ? "Watch it run" : "Watch it again"}
         </button>
       ) : null}
       <Run events={items} running={playing} />

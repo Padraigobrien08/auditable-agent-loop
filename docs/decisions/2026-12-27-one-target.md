@@ -95,6 +95,9 @@ Each step is saved before the visitor sees it, as a row of its own (`analyst_run
 keeps every step up to that point, and a run reads back exactly as it was sent. `/explain?run=<id>` opens one, and can play
 it again without a model. This also works with live runs switched off.
 
+- **One real run ships with the page** (`/explain?run=example`), so there is something to replay on a new server, with live
+  runs off, or with no server at all. It is run 3 of the practice runs in F53, unedited, and a test fails if it differs
+  from the recording. It shows faults fixed since, such as "guess: nothing stands out", and the page says so.
 - **Saving never breaks a run.** If the database fails, the run goes on unsaved. After one lost step nothing more is
   saved, so a saved run never has a hole in it.
 - **Not chosen: carrying on after a restart.** That needs a separate worker and every agent's conversation saved. A run

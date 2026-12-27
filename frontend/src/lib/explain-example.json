@@ -1,0 +1,1222 @@
+[
+ {
+  "investigator": "lead",
+  "seq": 1,
+  "round": 0,
+  "by": "code",
+  "kind": "started",
+  "tool": "start",
+  "why": null,
+  "arguments": {
+   "prompt_version": 3,
+   "target": "rides",
+   "chooser": "team"
+  },
+  "summary": null,
+  "result": {},
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.0
+ },
+ {
+  "investigator": "lead",
+  "seq": 2,
+  "round": 1,
+  "by": "agent",
+  "kind": "step",
+  "tool": "leave_out",
+  "why": null,
+  "arguments": {
+   "temperature": {
+    "reason": "Air temperature can change how many people ride a bike.",
+    "direction": "temperature could affect rides"
+   },
+   "humidity": {
+    "reason": "Humid air can make riding less pleasant and may move with weather that changes demand.",
+    "direction": "humidity could affect rides"
+   },
+   "wind": {
+    "reason": "Stronger wind can make riding harder and can reduce trips.",
+    "direction": "wind could affect rides"
+   },
+   "workday": {
+    "reason": "Whether it is a workday can change commuting patterns and thus ride demand.",
+    "direction": "workday could affect rides"
+   },
+   "wet": {
+    "reason": "Rain, snow, or thunderstorms can discourage bike trips.",
+    "direction": "wet could affect rides"
+   },
+   "days_open": {
+    "reason": "As the scheme got older, people may have learned about it and used it more, so the age of the system can affect rides.",
+    "direction": "days_open could affect rides"
+   }
+  },
+  "summary": "Leaves nothing out.",
+  "result": {
+   "directions": {
+    "temperature": "cause",
+    "humidity": "cause",
+    "wind speed": "cause",
+    "working days": "cause",
+    "rain or snow": "cause",
+    "the scheme’s age": "cause"
+   },
+   "reasons": {
+    "temperature": "Air temperature can change how many people ride a bike.",
+    "humidity": "Humid air can make riding less pleasant and may move with weather that changes demand.",
+    "wind speed": "Stronger wind can make riding harder and can reduce trips.",
+    "working days": "Whether it is a workday can change commuting patterns and thus ride demand.",
+    "rain or snow": "Rain, snow, or thunderstorms can discourage bike trips.",
+    "the scheme’s age": "As the scheme got older, people may have learned about it and used it more, so the age of the system can affect rides."
+   }
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 3,
+  "round": 1,
+  "by": "code",
+  "kind": "step",
+  "tool": "regression",
+  "why": "Start simple: a regression on every column that is left.",
+  "arguments": {},
+  "summary": "Typical miss 81.5 rides on weeks left out of the fit, against 88.1 rides from the hour and the month alone.",
+  "result": {
+   "says": [
+    "When temperature is high, the number of bike rides tends to be higher. A typical swing goes with +25 rides, with the other columns held steady.",
+    "When humidity is high, the number of bike rides tends to be lower. A typical swing goes with −12 rides, with the other columns held steady.",
+    "When wind speed is high, the number of bike rides tends to be higher. A typical swing goes with +0.51 rides, with the other columns held steady.",
+    "On working days, the number of bike rides tends to be lower. That goes with −3.6 rides, with the other columns held steady.",
+    "In rain or snow, the number of bike rides tends to be lower. That goes with −7.6 rides, with the other columns held steady.",
+    "When the scheme’s age is high, the number of bike rides tends to be higher. A typical swing goes with +22 rides, with the other columns held steady. But the scheme’s age is so close to a smooth trend that anything else with a trend would fit as well."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 4,
+  "round": 1,
+  "by": "code",
+  "kind": "step",
+  "tool": "search",
+  "why": null,
+  "arguments": {},
+  "summary": "Tried 117 experiments. 4 clearly help, allowing for how many were tried. Kept the best: the effect of working days depends on the hour of day. Typical miss 81.5 rides before, 64.5 rides after.",
+  "result": {
+   "tried": 117,
+   "kept": true,
+   "change": "the effect of working days depends on the hour of day"
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 5,
+  "round": 1,
+  "by": "code",
+  "kind": "step",
+  "tool": "search",
+  "why": null,
+  "arguments": {},
+  "summary": "Tried 116 experiments. 1 clearly helps, allowing for how many were tried. Kept the best: the effect of temperature depends on the hour of day. Typical miss 64.5 rides before, 58 rides after.",
+  "result": {
+   "tried": 116,
+   "kept": true,
+   "change": "the effect of temperature depends on the hour of day"
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 6,
+  "round": 1,
+  "by": "code",
+  "kind": "step",
+  "tool": "search",
+  "why": null,
+  "arguments": {},
+  "summary": "Tried 115 experiments. None clearly helps, allowing for how many were tried.",
+  "result": {
+   "tried": 115,
+   "kept": false
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 7,
+  "round": 1,
+  "by": "code",
+  "kind": "step",
+  "tool": "look",
+  "why": "See where it still misses.",
+  "arguments": {},
+  "summary": "Typical miss 58 rides.",
+  "result": {
+   "says": [
+    "When temperature is high, the number of bike rides tends to be higher at some hours and lower at others. A typical swing goes with +16 rides on average, +78 rides at 6 pm and −28 rides at 4 am, with the other columns held steady.",
+    "When humidity is high, the number of bike rides tends to be lower. A typical swing goes with −11 rides, with the other columns held steady.",
+    "When wind speed is high, the number of bike rides tends to be lower. A typical swing goes with −0.87 rides, with the other columns held steady.",
+    "On working days, the number of bike rides tends to be higher at some hours and lower at others. That goes with +2.4 rides on average, +270 rides at 8 am and −150 rides at 2 pm, with the other columns held steady.",
+    "In rain or snow, the number of bike rides tends to be lower. That goes with −11 rides, with the other columns held steady.",
+    "When the scheme’s age is high, the number of bike rides tends to be higher. A typical swing goes with +24 rides, with the other columns held steady. But the scheme’s age is so close to a smooth trend that anything else with a trend would fit as well."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.001533
+ },
+ {
+  "investigator": "lead",
+  "seq": 8,
+  "round": 2,
+  "by": "agent",
+  "kind": "step",
+  "tool": "assign",
+  "why": "The model already shows clear patterns by weather, workday, and the scheme's age. I’ll split the remaining checks into separate recurring real-world questions so each investigator tests a different human habit or seasonal pattern without overlap.",
+  "arguments": {
+   "jobs": [
+    {
+     "question": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?",
+     "about": [
+      "hour",
+      "workday"
+     ]
+    },
+    {
+     "question": "Do rides change with the season or month of the year, beyond weather and the system’s age?",
+     "about": [
+      "month"
+     ]
+    },
+    {
+     "question": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?",
+     "about": [
+      "weekday",
+      "workday"
+     ]
+    }
+   ]
+  },
+  "summary": "Gave out 3 jobs.",
+  "result": {
+   "jobs": [
+    "Do rides usually rise and fall by hour of the day, beyond weather and holidays?",
+    "Do rides change with the season or month of the year, beyond weather and the system’s age?",
+    "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.003383
+ },
+ {
+  "investigator": "a2",
+  "seq": 9,
+  "round": 0,
+  "by": "code",
+  "kind": "step",
+  "tool": "look",
+  "why": "See where it still misses.",
+  "arguments": {
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Typical miss 58 rides.",
+  "result": {
+   "says": [
+    "When temperature is high, the number of bike rides tends to be higher at some hours and lower at others. A typical swing goes with +16 rides on average, +78 rides at 6 pm and −28 rides at 4 am, with the other columns held steady.",
+    "When humidity is high, the number of bike rides tends to be lower. A typical swing goes with −11 rides, with the other columns held steady.",
+    "When wind speed is high, the number of bike rides tends to be lower. A typical swing goes with −0.87 rides, with the other columns held steady.",
+    "On working days, the number of bike rides tends to be higher at some hours and lower at others. That goes with +2.4 rides on average, +270 rides at 8 am and −150 rides at 2 pm, with the other columns held steady.",
+    "In rain or snow, the number of bike rides tends to be lower. That goes with −11 rides, with the other columns held steady.",
+    "When the scheme’s age is high, the number of bike rides tends to be higher. A typical swing goes with +24 rides, with the other columns held steady. But the scheme’s age is so close to a smooth trend that anything else with a trend would fit as well."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.003383
+ },
+ {
+  "investigator": "a3",
+  "seq": 10,
+  "round": 0,
+  "by": "code",
+  "kind": "step",
+  "tool": "look",
+  "why": "See where it still misses.",
+  "arguments": {
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "Typical miss 58 rides.",
+  "result": {
+   "says": [
+    "When temperature is high, the number of bike rides tends to be higher at some hours and lower at others. A typical swing goes with +16 rides on average, +78 rides at 6 pm and −28 rides at 4 am, with the other columns held steady.",
+    "When humidity is high, the number of bike rides tends to be lower. A typical swing goes with −11 rides, with the other columns held steady.",
+    "When wind speed is high, the number of bike rides tends to be lower. A typical swing goes with −0.87 rides, with the other columns held steady.",
+    "On working days, the number of bike rides tends to be higher at some hours and lower at others. That goes with +2.4 rides on average, +270 rides at 8 am and −150 rides at 2 pm, with the other columns held steady.",
+    "In rain or snow, the number of bike rides tends to be lower. That goes with −11 rides, with the other columns held steady.",
+    "When the scheme’s age is high, the number of bike rides tends to be higher. A typical swing goes with +24 rides, with the other columns held steady. But the scheme’s age is so close to a smooth trend that anything else with a trend would fit as well."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.003383
+ },
+ {
+  "investigator": "a1",
+  "seq": 11,
+  "round": 0,
+  "by": "code",
+  "kind": "step",
+  "tool": "look",
+  "why": "See where it still misses.",
+  "arguments": {
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Typical miss 58 rides.",
+  "result": {
+   "says": [
+    "When temperature is high, the number of bike rides tends to be higher at some hours and lower at others. A typical swing goes with +16 rides on average, +78 rides at 6 pm and −28 rides at 4 am, with the other columns held steady.",
+    "When humidity is high, the number of bike rides tends to be lower. A typical swing goes with −11 rides, with the other columns held steady.",
+    "When wind speed is high, the number of bike rides tends to be lower. A typical swing goes with −0.87 rides, with the other columns held steady.",
+    "On working days, the number of bike rides tends to be higher at some hours and lower at others. That goes with +2.4 rides on average, +270 rides at 8 am and −150 rides at 2 pm, with the other columns held steady.",
+    "In rain or snow, the number of bike rides tends to be lower. That goes with −11 rides, with the other columns held steady.",
+    "When the scheme’s age is high, the number of bike rides tends to be higher. A typical swing goes with +24 rides, with the other columns held steady. But the scheme’s age is so close to a smooth trend that anything else with a trend would fit as well."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.003383
+ },
+ {
+  "investigator": "a2",
+  "seq": 12,
+  "round": 1,
+  "by": "agent",
+  "kind": "step",
+  "tool": "curve",
+  "why": "I want to test whether the month effect is curved, since bike use usually rises and falls across the year rather than changing in a straight line.",
+  "arguments": {
+   "column": "days_open",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 57.2 rides after. That was try 1 of 6.",
+  "result": {
+   "kept": false,
+   "change": "the effect of the scheme’s age is a curve, not a straight line",
+   "p": 0.10494371714685258
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.005088
+ },
+ {
+  "investigator": "a1",
+  "seq": 13,
+  "round": 1,
+  "by": "agent",
+  "kind": "step",
+  "tool": "split",
+  "why": "Rides seem to change a lot by hour, and that pattern may be different on working days versus other days. I want to test whether hour effects need to be split by workday to explain the remaining misses.",
+  "arguments": {
+   "column": "workday",
+   "by": "hour_of_day",
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "The regression already has that.",
+  "result": {},
+  "ok": false,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.006881
+ },
+ {
+  "investigator": "a3",
+  "seq": 14,
+  "round": 1,
+  "by": "agent",
+  "kind": "step",
+  "tool": "worst_misses",
+  "why": "I want to see whether the biggest remaining errors line up with weekday-versus-weekend differences, since that is the question about commuting habits.",
+  "arguments": {
+   "conditions": [
+    {
+     "on": "workday",
+     "from": 0,
+     "to": 0
+    },
+    {
+     "on": "weekday",
+     "from": 6,
+     "to": 7
+    }
+   ],
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "On weekends and holidays and Saturday to Sunday, the worst is Saturday 29 October 2011: 120 rides lower than the regression says.",
+  "result": {
+   "rows": [
+    "Saturday 29 October 2011: 120 rides lower than the regression says",
+    "Saturday 30 April 2011: 110 rides higher than the regression says",
+    "Saturday 27 August 2011: 91 rides lower than the regression says",
+    "Saturday 23 July 2011: 86 rides lower than the regression says",
+    "Sunday 13 November 2011: 81 rides lower than the regression says"
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.0087
+ },
+ {
+  "investigator": "a3",
+  "seq": 15,
+  "round": 2,
+  "by": "agent",
+  "kind": "step",
+  "tool": "look_at",
+  "why": "I want to inspect a big weekend miss to see whether the underprediction happens at commuting hours or in the middle of the day.",
+  "arguments": {
+   "when": "2011-10-29",
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "Saturday 29 October 2011: 26.1 rides on average, 120 rides less than expected.",
+  "result": {
+   "rows": [
+    "midnight: 19, expected 105. Temperature 5.2 °C, humidity 87 %, wind speed 20 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "1 am: 18, expected 93.4. Temperature 6.1 °C, humidity 87 %, wind speed 20 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "2 am: 17, expected 88.8. Temperature 6.1 °C, humidity 87 %, wind speed 20 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "3 am: 8, expected 73.8. Temperature 6.1 °C, humidity 81 %, wind speed 28 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "4 am: 1, expected 60.9. Temperature 6.1 °C, humidity 81 %, wind speed 28 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "5 am: 1, expected 57.5. Temperature 4.2 °C, humidity 93 %, wind speed 24 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "6 am: 5, expected 49.1. Temperature 4.2 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "7 am: 7, expected 33.6. Temperature 4.2 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "8 am: 20, expected 71.1. Temperature 5.2 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "9 am: 20, expected 155. Temperature 5.2 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "10 am: 12, expected 214. Temperature 4.2 °C, humidity 93 %, wind speed 22 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "11 am: 27, expected 242. Temperature 4.2 °C, humidity 93 %, wind speed 26 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "noon: 50, expected 270. Temperature 3.3 °C, humidity 87 %, wind speed 33 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "1 pm: 30, expected 275. Temperature 3.3 °C, humidity 87 %, wind speed 35 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "2 pm: 29, expected 274. Temperature 3.3 °C, humidity 87 %, wind speed 30 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "3 pm: 41, expected 267. Temperature 2.3 °C, humidity 93 %, wind speed 17 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "4 pm: 22, expected 229. Temperature 2.3 °C, humidity 93 %, wind speed 22 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "5 pm: 31, expected 148. Temperature 2.3 °C, humidity 93 %, wind speed 22 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "6 pm: 43, expected 127. Temperature 2.3 °C, humidity 93 %, wind speed 22 km/h, on weekends and holidays, in rain or snow, the scheme’s age 301 days.",
+    "7 pm: 39, expected 151. Temperature 3.3 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, when it is dry, the scheme’s age 301 days.",
+    "8 pm: 47, expected 131. Temperature 3.3 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, when it is dry, the scheme’s age 301 days.",
+    "9 pm: 50, expected 127. Temperature 3.3 °C, humidity 87 %, wind speed 24 km/h, on weekends and holidays, when it is dry, the scheme’s age 301 days.",
+    "10 pm: 54, expected 123. Temperature 2.3 °C, humidity 87 %, wind speed 15 km/h, on weekends and holidays, when it is dry, the scheme’s age 301 days.",
+    "11 pm: 36, expected 119. Temperature 2.3 °C, humidity 87 %, wind speed 13 km/h, on weekends and holidays, when it is dry, the scheme’s age 301 days."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.01058
+ },
+ {
+  "investigator": "a2",
+  "seq": 16,
+  "round": 2,
+  "by": "agent",
+  "kind": "step",
+  "tool": "curve",
+  "why": "The month pattern may be seasonal rather than straight-line, so I’m testing whether rides follow a curve over the year beyond weather and age.",
+  "arguments": {
+   "column": "days_open",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "You already tried that. Tried so far: the effect of the scheme’s age is a curve, not a straight line. Choose something else.",
+  "result": {},
+  "ok": false,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.012356
+ },
+ {
+  "investigator": "a1",
+  "seq": 17,
+  "round": 2,
+  "by": "agent",
+  "kind": "step",
+  "tool": "worst_misses",
+  "why": "I want to see whether the biggest remaining errors happen at particular hours or only on workdays, since the hour pattern is already partly modeled.",
+  "arguments": {
+   "conditions": [
+    {
+     "on": "hour",
+     "from": 0,
+     "to": 23
+    },
+    {
+     "on": "workday",
+     "from": 1,
+     "to": 1
+    }
+   ],
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Midnight to 11 pm and on working days, the worst is Wednesday 16 November 2011: 120 rides lower than the regression says.",
+  "result": {
+   "rows": [
+    "Wednesday 16 November 2011: 120 rides lower than the regression says",
+    "Thursday 8 September 2011: 98 rides lower than the regression says",
+    "Friday 18 November 2011: 87 rides lower than the regression says",
+    "Thursday 10 November 2011: 80 rides lower than the regression says",
+    "Friday 22 July 2011: 77 rides lower than the regression says"
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.014243
+ },
+ {
+  "investigator": "a1",
+  "seq": 18,
+  "round": 3,
+  "by": "agent",
+  "kind": "step",
+  "tool": "look_at",
+  "why": "The largest miss is a working day in late morning/afternoon, so I want to inspect that day hour by hour to see whether the hour pattern breaks in a repeatable way.",
+  "arguments": {
+   "when": "2011-11-16",
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Wednesday 16 November 2011: 75.7 rides on average, 120 rides less than expected.",
+  "result": {
+   "rows": [
+    "midnight: 31, expected 113. Temperature 13.6 °C, humidity 94 %, wind speed 0 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "1 am: 5, expected 85.5. Temperature 13.6 °C, humidity 94 %, wind speed 6 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "2 am: 10, expected 87.1. Temperature 13.6 °C, humidity 94 %, wind speed 7 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "3 am: 5, expected 82.1. Temperature 13.6 °C, humidity 94 %, wind speed 7 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "4 am: 4, expected 79.9. Temperature 12.7 °C, humidity 100 %, wind speed 15 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "5 am: 13, expected 82.3. Temperature 13.6 °C, humidity 94 %, wind speed 7 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "6 am: 56, expected 154. Temperature 13.6 °C, humidity 94 %, wind speed 6 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "7 am: 137, expected 277. Temperature 13.6 °C, humidity 94 %, wind speed 0 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "8 am: 232, expected 404. Temperature 13.6 °C, humidity 94 %, wind speed 0 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "9 am: 82, expected 236. Temperature 13.6 °C, humidity 94 %, wind speed 0 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "10 am: 36, expected 157. Temperature 13.6 °C, humidity 94 %, wind speed 0 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "11 am: 60, expected 166. Temperature 13.6 °C, humidity 94 %, wind speed 6 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "noon: 54, expected 187. Temperature 13.6 °C, humidity 100 %, wind speed 0 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "1 pm: 58, expected 188. Temperature 13.6 °C, humidity 94 %, wind speed 9 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "2 pm: 61, expected 186. Temperature 13.6 °C, humidity 100 %, wind speed 9 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "3 pm: 66, expected 188. Temperature 14.6 °C, humidity 94 %, wind speed 7 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "4 pm: 123, expected 248. Temperature 14.6 °C, humidity 94 %, wind speed 7 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "5 pm: 233, expected 434. Temperature 14.6 °C, humidity 88 %, wind speed 13 km/h, on working days, when it is dry, the scheme’s age 319 days.",
+    "6 pm: 189, expected 394. Temperature 13.6 °C, humidity 88 %, wind speed 26 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "7 pm: 111, expected 304. Temperature 13.6 °C, humidity 88 %, wind speed 26 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "8 pm: 99, expected 239. Temperature 12.7 °C, humidity 88 %, wind speed 26 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "9 pm: 75, expected 203. Temperature 12.7 °C, humidity 88 %, wind speed 19 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "10 pm: 46, expected 172. Temperature 11.7 °C, humidity 88 %, wind speed 15 km/h, on working days, in rain or snow, the scheme’s age 319 days.",
+    "11 pm: 31, expected 140. Temperature 11.7 °C, humidity 88 %, wind speed 9 km/h, on working days, in rain or snow, the scheme’s age 319 days."
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.016244
+ },
+ {
+  "investigator": "a3",
+  "seq": 19,
+  "round": 3,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "Weekend rides look much lower during the daytime and late afternoon on a cold, wet Saturday, so I want to test a simple commuting pattern: weekends and holidays versus working days.",
+  "arguments": {
+   "name": "weekend",
+   "conditions": [
+    {
+     "on": "workday",
+     "from": 0,
+     "to": 0
+    }
+   ],
+   "match": "all",
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 58 rides after. Until now those rows were 3.4 rides lower than expected, on average. That was try 1 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “weekend”: on weekends and holidays",
+   "p": 0.4945829547255016
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.0192
+ },
+ {
+  "investigator": "a3",
+  "seq": 20,
+  "round": 4,
+  "by": "agent",
+  "kind": "step",
+  "tool": "split",
+  "why": "Weekday versus weekend may depend on hour, because commuting should matter most at rush hours and less at other times.",
+  "arguments": {
+   "column": "workday",
+   "by": "hour_of_day",
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "The regression already has that.",
+  "result": {},
+  "ok": false,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.022167
+ },
+ {
+  "investigator": "a1",
+  "seq": 21,
+  "round": 4,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "The biggest miss is on a working day and looks like the busiest commute hours were much weaker than usual, so I want to test a simple rush-hour indicator that people might repeat week after week.",
+  "arguments": {
+   "name": "rushhour",
+   "conditions": [
+    {
+     "on": "hour",
+     "from": 7,
+     "to": 9
+    },
+    {
+     "on": "hour",
+     "from": 16,
+     "to": 18
+    }
+   ],
+   "match": "any",
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 58 rides after. Until now those rows were 6.4 rides lower than expected, on average. That was try 1 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “rushhour”: 7 am to 9 am or 4 pm to 6 pm",
+   "p": 0.2906117772158723
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.025245
+ },
+ {
+  "investigator": "a2",
+  "seq": 22,
+  "round": 3,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "Months can matter because bike demand often has a regular seasonal cycle, so I want to test a simple summer-versus-other-months pattern beyond weather and system age.",
+  "arguments": {
+   "name": "summer",
+   "conditions": [
+    {
+     "on": "month",
+     "from": 6,
+     "to": 8
+    }
+   ],
+   "match": "all",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 57.5 rides after. Until now those rows were 0.98 rides lower than expected, on average. That was try 2 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “summer”: June to August",
+   "p": 0.0013957201326775248
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.027198
+ },
+ {
+  "investigator": "a3",
+  "seq": 23,
+  "round": 5,
+  "by": "agent",
+  "kind": "step",
+  "tool": "together",
+  "why": "Weekday effects seem likely to change with weather: commuting patterns may show up more clearly when conditions are mild enough for riding.",
+  "arguments": {
+   "column": "workday",
+   "by": "temperature",
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 57.8 rides after. That was try 2 of 6.",
+  "result": {
+   "kept": false,
+   "change": "working days and temperature act together",
+   "p": 0.6015978317263944
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.030221
+ },
+ {
+  "investigator": "a1",
+  "seq": 24,
+  "round": 5,
+  "by": "agent",
+  "kind": "step",
+  "tool": "delay",
+  "why": "The failed rush-hour idea may still matter if the effect shows up after the rush starts or ends, especially for commuting patterns on working days.",
+  "arguments": {
+   "column": "rushhour",
+   "hours": 1,
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "The regression does not use rushhour.",
+  "result": {},
+  "ok": false,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.033266
+ },
+ {
+  "investigator": "a2",
+  "seq": 25,
+  "round": 4,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "If summer alone is too simple, maybe the key seasonal change is the colder months versus the rest of the year, which could shift rides beyond weather and age.",
+  "arguments": {
+   "name": "winter",
+   "conditions": [
+    {
+     "on": "month",
+     "from": 12,
+     "to": 2
+    }
+   ],
+   "match": "all",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 57.2 rides after. Until now those rows were 24 rides lower than expected, on average. That was try 3 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “winter”: December to February",
+   "p": 0.03676490951056621
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.035349
+ },
+ {
+  "investigator": "a3",
+  "seq": 26,
+  "round": 6,
+  "by": "agent",
+  "kind": "step",
+  "tool": "report",
+  "why": null,
+  "arguments": {
+   "answer": "I did not find clear evidence that weekdays and weekends differ enough to add a new column for commuting habits. The weekend pattern is lower in places, but the tested weekend effect did not improve prediction clearly.",
+   "unexplained": "The biggest misses are on weekends, especially a cold wet Saturday, so I would next check whether the weekday-versus-weekend gap changes on bad-weather days or at commuting hours.",
+   "job": "Are rides different on weekdays versus weekends in a way that suggests commuting habits?"
+  },
+  "summary": "Reported back.",
+  "result": {
+   "answer": "I did not find clear evidence that weekdays and weekends differ enough to add a new column for commuting habits. The weekend pattern is lower in places, but the tested weekend effect did not improve prediction clearly.",
+   "unexplained": "The biggest misses are on weekends, especially a cold wet Saturday, so I would next check whether the weekday-versus-weekend gap changes on bad-weather days or at commuting hours."
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.03804
+ },
+ {
+  "investigator": "a1",
+  "seq": 27,
+  "round": 6,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "The missed commuting hours suggest a stronger pattern than just rush hour: busy workday hours may be worse when the day is wet, because bad weather can suppress both morning and afternoon travel.",
+  "arguments": {
+   "name": "wetworkday",
+   "conditions": [
+    {
+     "on": "wet",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "on": "workday",
+     "from": 1,
+     "to": 1
+    }
+   ],
+   "match": "all",
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Not kept: no better on weeks left out of the fit. Typical miss 58 rides before, 58 rides after. Until now those rows were 33 rides lower than expected, on average. That was try 2 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “wetworkday”: in rain or snow and on working days",
+   "p": 0.9863613242887368
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.041321
+ },
+ {
+  "investigator": "a2",
+  "seq": 28,
+  "round": 5,
+  "by": "agent",
+  "kind": "step",
+  "tool": "make_column",
+  "why": "If winter is not enough, the next likely seasonal effect is the long, dark part of the year, which may reduce rides beyond weather and age.",
+  "arguments": {
+   "name": "coldseason",
+   "conditions": [
+    {
+     "on": "month",
+     "from": 11,
+     "to": 2
+    }
+   ],
+   "match": "any",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Not kept: a little better, but no more than luck could do. Typical miss 58 rides before, 56.5 rides after. Until now those rows were 34 rides lower than expected, on average. That was try 4 of 6.",
+  "result": {
+   "kept": false,
+   "change": "a new column, “coldseason”: November to February",
+   "p": 0.0014178371752677776
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.043532
+ },
+ {
+  "investigator": "a1",
+  "seq": 29,
+  "round": 7,
+  "by": "agent",
+  "kind": "step",
+  "tool": "report",
+  "why": null,
+  "arguments": {
+   "answer": "I did not find a new column that clearly improves the prediction, so the hour-of-day pattern is already mostly captured. My guess is the remaining misses are from a few unusual days, not a missing repeatable hour effect.",
+   "unexplained": "The biggest misses are on some working days in November, especially around commute hours. I would next look for a repeatable day-type pattern in late fall, or whether a holiday/near-holiday effect is hiding in those misses.",
+   "job": "Do rides usually rise and fall by hour of the day, beyond weather and holidays?"
+  },
+  "summary": "Reported back.",
+  "result": {
+   "answer": "I did not find a new column that clearly improves the prediction, so the hour-of-day pattern is already mostly captured. My guess is the remaining misses are from a few unusual days, not a missing repeatable hour effect.",
+   "unexplained": "The biggest misses are on some working days in November, especially around commute hours. I would next look for a repeatable day-type pattern in late fall, or whether a holiday/near-holiday effect is hiding in those misses."
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.046422
+ },
+ {
+  "investigator": "a2",
+  "seq": 30,
+  "round": 6,
+  "by": "agent",
+  "kind": "step",
+  "tool": "stop",
+  "why": "I tried several simple season and month-style patterns, and each one only helped a little, so I don’t have a good next move for explaining rides by season or month beyond weather and age.",
+  "arguments": {
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Stopped looking.",
+  "result": {},
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.048692
+ },
+ {
+  "investigator": "a2",
+  "seq": 31,
+  "round": 7,
+  "by": "agent",
+  "kind": "step",
+  "tool": "report",
+  "why": null,
+  "arguments": {
+   "answer": "I couldn’t find a clear month or season effect once weather and system age were already in the model. A simple summer, winter, or cold-season split helped only a little and was not kept.",
+   "unexplained": "What remains unexplained is whether a more detailed month pattern exists, but the simple season cuts I tried did not improve prediction enough. I would next look at specific months or a cyclical month pattern only if we were allowed more tries.",
+   "job": "Do rides change with the season or month of the year, beyond weather and the system’s age?"
+  },
+  "summary": "Reported back.",
+  "result": {
+   "answer": "I couldn’t find a clear month or season effect once weather and system age were already in the model. A simple summer, winter, or cold-season split helped only a little and was not kept.",
+   "unexplained": "What remains unexplained is whether a more detailed month pattern exists, but the simple season cuts I tried did not improve prediction enough. I would next look at specific months or a cyclical month pattern only if we were allowed more tries."
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.050621
+ },
+ {
+  "investigator": "lead",
+  "seq": 32,
+  "round": 2,
+  "by": "code",
+  "kind": "step",
+  "tool": "combine",
+  "why": null,
+  "arguments": {},
+  "summary": "The investigators found nothing that clearly helps.",
+  "result": {
+   "changes": [],
+   "dropped": []
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.050621
+ },
+ {
+  "investigator": "lead",
+  "seq": 33,
+  "round": 3,
+  "by": "agent",
+  "kind": "step",
+  "tool": "enough",
+  "why": "The investigators already tested the likely recurring patterns for hour, season, and weekday/weekend, and they found nothing that clearly improves prediction. There is no new column or follow-up question that is likely to help without trying more detailed ideas beyond the allowed checks.",
+  "arguments": {},
+  "summary": "Has what it needs.",
+  "result": {},
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.052571
+ },
+ {
+  "investigator": "lead",
+  "seq": 34,
+  "round": 4,
+  "by": "agent",
+  "kind": "step",
+  "tool": "name_events",
+  "why": null,
+  "arguments": {
+   "period_1": {
+    "event": "Nothing special is noted beyond a rainy working day.",
+    "sure": "recorded"
+   },
+   "period_2": {
+    "event": "A very wet day with 30 mm of rain.",
+    "sure": "recorded"
+   },
+   "period_3": {
+    "event": "Nothing stands out.",
+    "sure": "recorded"
+   },
+   "period_4": {
+    "event": "Remnants of Tropical Storm Lee caused locally heavy rainfall and coastal flooding.",
+    "sure": "recorded"
+   },
+   "period_5": {
+    "event": "Hurricane Irene tracked up the Mid-Atlantic Coast with very strong winds and heavy rain.",
+    "sure": "recorded"
+   },
+   "period_6": {
+    "event": "Nothing stands out.",
+    "sure": "recorded"
+   }
+  },
+  "summary": "Found something in the records for 3 of 6. Says it knows what happened in 0 of 6, and guesses 3.",
+  "result": {
+   "odd_periods": [
+    {
+     "when": "Wednesday 16 November 2011",
+     "miss": "120 rides lower than the regression says",
+     "seen": "Temperature 13.5 °C, humidity 93 %, wind speed 9.17 km/h, on working days, in rain or snow for 71% of the time, the scheme’s age 319 days.",
+     "record": "Nothing stands out. 13.7 mm of rain, 0 mm of new snow, a high of 15 °C, gusts up to 51 km/h.",
+     "source": "NOAA",
+     "event": "Nothing special is noted beyond a rainy working day.",
+     "sure": "guess"
+    },
+    {
+     "when": "Saturday 29 October 2011",
+     "miss": "120 rides lower than the regression says",
+     "seen": "Temperature 3.94 °C, humidity 88.2 %, wind speed 23.5 km/h, on weekends and holidays, in rain or snow for 79% of the time, the scheme’s age 301 days.",
+     "record": "30 mm of rain, more than on 97% of days in this period. Also: 0 mm of new snow, a high of 5.6 °C, gusts up to 47 km/h.",
+     "source": "NOAA",
+     "event": "A very wet day with 30 mm of rain.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Saturday 30 April 2011",
+     "miss": "110 rides higher than the regression says",
+     "seen": "Temperature 14.2 °C, humidity 50.3 %, wind speed 15.8 km/h, on weekends and holidays, when it is dry, the scheme’s age 119 days.",
+     "record": "Nothing stands out. 0 mm of rain, 0 mm of new snow, a high of 20 °C, gusts up to 37 km/h.",
+     "source": "NOAA",
+     "event": "Nothing stands out.",
+     "sure": "guess"
+    },
+    {
+     "when": "Thursday 8 September 2011",
+     "miss": "98 rides lower than the regression says",
+     "seen": "Temperature 21.8 °C, humidity 94 %, wind speed 12.9 km/h, on working days, in rain or snow for 65% of the time, the scheme’s age 250 days.",
+     "record": "Official report. Coastal Flood: The remnants of Tropical Storm Lee caused locally heavy rainfall upstream along the Potomac River during the 7th into the 8th. Water levels reached thresholds for moderate coastal flooding at Wisconsin Avenue. 35.3 mm of rain, more than on 98% of days in this period. Also: 0 mm of new snow, a high of 26.1 °C, gusts up to 35 km/h.",
+     "source": "NOAA",
+     "event": "Remnants of Tropical Storm Lee caused locally heavy rainfall and coastal flooding.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Saturday 27 August 2011",
+     "miss": "91 rides lower than the regression says",
+     "seen": "Temperature 24 °C, humidity 85 %, wind speed 25.2 km/h, on weekends and holidays, in rain or snow for 39% of the time, the scheme’s age 238 days.",
+     "record": "Official report. Tropical Storm: Hurricane Irene tracked up the Mid-Atlantic Coast during the evening hours of the 27th through the early morning hours of the 28th. Hundreds of trees were down throughout the District. 84.6 mm of rain, more than on any other day in this period. Gusts up to 95 km/h, stronger than on 99% of days in this period. Also: 0 mm of new snow, a high of 26.1 °C.",
+     "source": "NOAA",
+     "event": "Hurricane Irene tracked up the Mid-Atlantic Coast with very strong winds and heavy rain.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Friday 18 November 2011",
+     "miss": "87 rides lower than the regression says",
+     "seen": "Temperature 4.88 °C, humidity 41 %, wind speed 11.3 km/h, on working days, when it is dry, the scheme’s age 321 days.",
+     "record": "Nothing stands out. 0 mm of rain, 0 mm of new snow, a high of 8.9 °C, gusts up to 47 km/h.",
+     "source": "NOAA",
+     "event": "Nothing stands out.",
+     "sure": "guess"
+    }
+   ]
+  },
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.055675
+ },
+ {
+  "investigator": "lead",
+  "seq": 35,
+  "round": 5,
+  "by": "agent",
+  "kind": "step",
+  "tool": "conclude",
+  "why": null,
+  "arguments": {
+   "explanation": "Rides go up on warmer hours and vary by workday, with extra hour-by-hour effects at commute times. Humidity, wind, rain/snow, and the scheme’s age did not add clear extra help once those were in the model, so some misses are likely from unusual weather or special days the model did not capture well.",
+   "would_disprove": "If the explanation were wrong, we would expect one of those ignored columns to keep improving the fit in the later period, or for the biggest misses to show no link to temperature or workday at all."
+  },
+  "summary": "Gave its explanation.",
+  "result": {},
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": null,
+  "cost_usd": 0.058667
+ },
+ {
+  "investigator": "lead",
+  "seq": 36,
+  "round": 5,
+  "by": "code",
+  "kind": "explanation",
+  "tool": null,
+  "why": null,
+  "arguments": {},
+  "summary": null,
+  "result": {},
+  "ok": true,
+  "finding": null,
+  "report": null,
+  "explanation": {
+   "target": "rides",
+   "headline": "Working days goes with the number of bike rides.",
+   "detail": "On 21 November 2011 to 1 May 2012, which the agent never saw, the typical miss is 86.8 rides, against 139 rides from the hour and the month alone.",
+   "claims": [
+    {
+     "status": "held_up",
+     "about": "column",
+     "headline": "On working days, the number of bike rides tends to be higher at some hours and lower at others.",
+     "detail": "That goes with +2.4 rides on average, +270 rides at 8 am and −150 rides at 2 pm, with the other columns held steady. On 21 November 2011 to 1 May 2012 the typical miss is 86.8 rides with it, 107 rides without.",
+     "meaning": null
+    },
+    {
+     "status": "held_up",
+     "about": "change",
+     "headline": "The effect of working days depends on the hour of day.",
+     "detail": "On 21 November 2011 to 1 May 2012 the typical miss is 86.8 rides with it, 107 rides without.",
+     "meaning": null
+    },
+    {
+     "status": "did_not_hold",
+     "about": "column",
+     "headline": "When temperature is high, the number of bike rides tends to be higher at some hours and lower at others.",
+     "detail": "A typical swing goes with +16 rides on average, +78 rides at 6 pm and −28 rides at 4 am, with the other columns held steady. On 21 November 2011 to 1 May 2012 the typical miss is 86.8 rides with it, 97.1 rides without.",
+     "meaning": null
+    },
+    {
+     "status": "did_not_hold",
+     "about": "change",
+     "headline": "The effect of temperature depends on the hour of day.",
+     "detail": "On 21 November 2011 to 1 May 2012 the typical miss is 86.8 rides with it, 86.2 rides without.",
+     "meaning": null
+    },
+    {
+     "status": "no_clear_sign",
+     "about": "column",
+     "headline": "Humidity.",
+     "detail": "Leaving it out predicts about as well.",
+     "meaning": null
+    },
+    {
+     "status": "no_clear_sign",
+     "about": "column",
+     "headline": "Wind speed.",
+     "detail": "Leaving it out predicts about as well.",
+     "meaning": null
+    },
+    {
+     "status": "no_clear_sign",
+     "about": "column",
+     "headline": "Rain or snow.",
+     "detail": "Leaving it out predicts about as well.",
+     "meaning": null
+    },
+    {
+     "status": "no_clear_sign",
+     "about": "column",
+     "headline": "The scheme’s age.",
+     "detail": "Leaving it out predicts about as well.",
+     "meaning": null
+    }
+   ],
+   "odd_periods": [
+    {
+     "when": "Wednesday 16 November 2011",
+     "miss": "120 rides lower than the regression says",
+     "seen": "Temperature 13.5 °C, humidity 93 %, wind speed 9.17 km/h, on working days, in rain or snow for 71% of the time, the scheme’s age 319 days.",
+     "record": "Nothing stands out. 13.7 mm of rain, 0 mm of new snow, a high of 15 °C, gusts up to 51 km/h.",
+     "source": "NOAA",
+     "event": "Nothing special is noted beyond a rainy working day.",
+     "sure": "guess"
+    },
+    {
+     "when": "Saturday 29 October 2011",
+     "miss": "120 rides lower than the regression says",
+     "seen": "Temperature 3.94 °C, humidity 88.2 %, wind speed 23.5 km/h, on weekends and holidays, in rain or snow for 79% of the time, the scheme’s age 301 days.",
+     "record": "30 mm of rain, more than on 97% of days in this period. Also: 0 mm of new snow, a high of 5.6 °C, gusts up to 47 km/h.",
+     "source": "NOAA",
+     "event": "A very wet day with 30 mm of rain.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Saturday 30 April 2011",
+     "miss": "110 rides higher than the regression says",
+     "seen": "Temperature 14.2 °C, humidity 50.3 %, wind speed 15.8 km/h, on weekends and holidays, when it is dry, the scheme’s age 119 days.",
+     "record": "Nothing stands out. 0 mm of rain, 0 mm of new snow, a high of 20 °C, gusts up to 37 km/h.",
+     "source": "NOAA",
+     "event": "Nothing stands out.",
+     "sure": "guess"
+    },
+    {
+     "when": "Thursday 8 September 2011",
+     "miss": "98 rides lower than the regression says",
+     "seen": "Temperature 21.8 °C, humidity 94 %, wind speed 12.9 km/h, on working days, in rain or snow for 65% of the time, the scheme’s age 250 days.",
+     "record": "Official report. Coastal Flood: The remnants of Tropical Storm Lee caused locally heavy rainfall upstream along the Potomac River during the 7th into the 8th. Water levels reached thresholds for moderate coastal flooding at Wisconsin Avenue. 35.3 mm of rain, more than on 98% of days in this period. Also: 0 mm of new snow, a high of 26.1 °C, gusts up to 35 km/h.",
+     "source": "NOAA",
+     "event": "Remnants of Tropical Storm Lee caused locally heavy rainfall and coastal flooding.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Saturday 27 August 2011",
+     "miss": "91 rides lower than the regression says",
+     "seen": "Temperature 24 °C, humidity 85 %, wind speed 25.2 km/h, on weekends and holidays, in rain or snow for 39% of the time, the scheme’s age 238 days.",
+     "record": "Official report. Tropical Storm: Hurricane Irene tracked up the Mid-Atlantic Coast during the evening hours of the 27th through the early morning hours of the 28th. Hundreds of trees were down throughout the District. 84.6 mm of rain, more than on any other day in this period. Gusts up to 95 km/h, stronger than on 99% of days in this period. Also: 0 mm of new snow, a high of 26.1 °C.",
+     "source": "NOAA",
+     "event": "Hurricane Irene tracked up the Mid-Atlantic Coast with very strong winds and heavy rain.",
+     "sure": "recorded"
+    },
+    {
+     "when": "Friday 18 November 2011",
+     "miss": "87 rides lower than the regression says",
+     "seen": "Temperature 4.88 °C, humidity 41 %, wind speed 11.3 km/h, on working days, when it is dry, the scheme’s age 321 days.",
+     "record": "Nothing stands out. 0 mm of rain, 0 mm of new snow, a high of 8.9 °C, gusts up to 47 km/h.",
+     "source": "NOAA",
+     "event": "Nothing stands out.",
+     "sure": "guess"
+    }
+   ],
+   "gaps": [],
+   "left_out": [],
+   "experiments": 356,
+   "kept": 2,
+   "explored": "1 January 2011 to 20 November 2011",
+   "held_back": "21 November 2011 to 1 May 2012",
+   "explanation": "Rides go up on warmer hours and vary by workday, with extra hour-by-hour effects at commute times. Humidity, wind, rain/snow, and the scheme’s age did not add clear extra help once those were in the model, so some misses are likely from unusual weather or special days the model did not capture well.",
+   "would_disprove": "If the explanation were wrong, we would expect one of those ignored columns to keep improving the fit in the later period, or for the biggest misses to show no link to temperature or workday at all."
+  },
+  "cost_usd": 0.058667
+ }
+]

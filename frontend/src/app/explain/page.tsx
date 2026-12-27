@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ColumnExplainer, SavedRunView } from "@/components/explain/column-explainer";
+import { staticShowcase } from "@/lib/api/demos";
 import { getSavedRun, listSavedRuns } from "@/lib/api/saved-runs";
+import { EXAMPLE_NOTE, EXAMPLE_RUN } from "@/lib/explain-example";
 import { savedOn } from "@/lib/saved-on";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +35,18 @@ type Example = keyof typeof EXAMPLES;
 
 export default async function ExplainPage({ searchParams }: Readonly<{ searchParams: Promise<{ data?: string | string[]; run?: string | string[] }> }>) {
   const { data, run: runId } = await searchParams;
-  const opened = typeof runId === "string" ? await getSavedRun(runId) : null;
-  const run = opened !== null && typeof opened === "object" ? opened : null;
-  const chosen: Example = (run?.dataset ?? data) === "climate" ? "climate" : "bikes";
+  const noServer = staticShowcase();
+  const opened =
+    typeof runId !== "string" ? null : runId === EXAMPLE_RUN.id ? EXAMPLE_RUN : noServer ? "missing" : await getSavedRun(runId);
+  const asked = opened !== null && typeof opened === "object" ? opened : null;
+  const chosen: Example = (asked?.dataset ?? data) === "climate" ? "climate" : "bikes";
   const example = EXAMPLES[chosen];
-  const saved = await listSavedRuns(chosen, example.target);
-  const others = (saved?.runs ?? []).filter((r) => r.id !== run?.id);
+  const saved = noServer ? null : await listSavedRuns(chosen, example.target);
+  const off = noServer || saved?.live === false;
+  // Where no new run can be started, the example is the page.
+  const run = asked ?? (off && opened === null && chosen === EXAMPLE_RUN.dataset ? EXAMPLE_RUN : null);
+  const examples = chosen === EXAMPLE_RUN.dataset ? [EXAMPLE_RUN] : [];
+  const others = [...(saved?.runs ?? []), ...examples].filter((r) => r.id !== run?.id);
   const home = chosen === "bikes" ? "/explain" : `/explain?data=${chosen}`;
   return (
     <div className="mx-auto max-w-5xl py-4 text-[15px] leading-relaxed sm:py-8">
@@ -73,8 +81,8 @@ export default async function ExplainPage({ searchParams }: Readonly<{ searchPar
         </p>
       ) : null}
       {run ? (
-        <SavedRunView key={run.id} run={run} />
-      ) : saved?.live === false ? (
+        <SavedRunView key={run.id} run={run} note={run.id === EXAMPLE_RUN.id ? EXAMPLE_NOTE : undefined} />
+      ) : off ? (
         <p className="max-w-[65ch] text-[var(--muted)]">
           New runs are switched off on this server.{others.length ? " You can open a saved one below." : ""}
         </p>
@@ -92,7 +100,7 @@ export default async function ExplainPage({ searchParams }: Readonly<{ searchPar
                     <Link href={`/explain?run=${other.id}`} className="underline underline-offset-4">
                       {other.headline ?? "A run with no answer"}
                     </Link>
-                    <p className="text-[13px] text-[var(--muted)]">{savedOn(other.created_at)}</p>
+                    <p className="text-[13px] text-[var(--muted)]">{other.id === EXAMPLE_RUN.id ? "An example to replay, " : ""}{savedOn(other.created_at)}</p>
                   </li>
                 ))}
               </ul>
