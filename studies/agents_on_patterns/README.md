@@ -1,6 +1,6 @@
 # Study 4: are the agents worth having?
 
-Status: **draft**. Built, and not run with a real model. The design is not frozen.
+Status: **draft**. Tried with a real model in practice only. The design is not frozen.
 
 **Question**: code finds the patterns. Does an agent looking at each one make the list of insights more
 correct, compared with rules that need no AI?
@@ -52,6 +52,14 @@ Practice also found a fault in the app. It allowed for a common cause at one mom
 even the ideal kept out only 2 of 8 false links. It now allows for the cause's previous six months as well,
 and the ideal keeps out all 8. The table above is after that change.
 
+## Practice with the real model
+
+**First, 20 runs, $0.22** (seeds 0 and 1, names shown and hidden, prompt version 3), in
+`data/evaluation/agents_on_patterns/practice-models/`. With names shown the agents were right on the same 7 of
+10 tables as the rival, because they called too many columns a common cause. Their reasons were often
+right and the label wrong, so the question was changed (prompt version 4, F29 in `studies/FINDINGS.md`). The
+tables, the scoring and the rules were left as they were.
+
 ## Proposed design, not frozen
 
 - **Tables**: 48 of each kind, 240 in total, seeds 1000 to 1047. By simulation from the practice tables,
@@ -64,8 +72,7 @@ and the ideal keeps out all 8. The table above is after that change.
 - **Also reported, with no rule**: same month and with delays apart, and what the agents said of the third
   column.
 - **Failed runs**, where an agent never concluded, are tried up to three times, then scored as they stand.
-- **Estimated cost**: about $2.80, for 320 runs and 20 practice runs. Each is about 8 model calls at
-  $0.001. If a limit stops it early, only complete sets of five kinds count.
+- **Estimated cost**: about $3.50 for 320 runs, at the $0.011 a run seen in practice. If a limit stops it early, only complete sets of five kinds count.
 
 ## Limits
 

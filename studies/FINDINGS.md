@@ -280,6 +280,20 @@ month, where it hides real links.
 - **Source**: `data/evaluation/agents_on_patterns/practice-policies.jsonl`
 - **Do not claim**: that it is good advice in general. These tables have five columns and 600 months.
 
+### F29. The agents' reasons were often right when their labels were wrong
+*Observed, 20 practice runs, 2026-12-27.* With names shown, the agents caught 7 of 8 true common causes, and
+wrongly called 13 of 70 other columns a common cause. So they got the same 7 of 10 tables right as the rule
+that allows for everything. Often the reason was sound and the label was not. Of cold drink sales one wrote
+"temperature could be a common cause of both", and marked cold drink sales as the common cause. With names
+hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
+- **Change**: the agent now says which way cause runs between the column and each of the pair. Code works out
+  the label from that. Not yet tried with a real model.
+- **Source**: `data/evaluation/agents_on_patterns/practice-models/`
+- **Do not claim**: that wording explains every wrong label. That is our reading of the reasons, and the
+  next practice tests it. Ten tables with names shown are far too few to compare scores.
+- **For the write-up**: ask a model for simple facts and let code combine them. Read the reasons before
+  deciding that a model cannot do something.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -304,7 +318,8 @@ month, where it hides real links.
 | Study 3 | 240 | $1.84 |
 | Insights, first runs | 5 | $0.04 |
 | Insights, one agent a pattern | 5 | $0.07 |
-| **Total** | **910** | **$6.02** (from unrounded figures) |
+| Study 4, first practice | 20 | $0.22 |
+| **Total** | **930** | **$6.24** (from unrounded figures) |
 
 ## For the write-up
 

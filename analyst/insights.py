@@ -28,7 +28,7 @@ from .patterns import IdeaError, Test, link, order, season, swing, trend
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 MOST_PATTERNS = 8
 _HELD_BACK_SHARE = 1 / 3
 _LONGEST_DELAY = 12
@@ -52,7 +52,6 @@ unless a tool gave it to you.
 #: Whether another column is behind a link. Code allows only for a common cause: allowing for a step
 #: in between would hide a real effect, and allowing for a result can create a false one.
 Suspicion = Literal["common_cause", "step_in_between", "result", "neither", "cannot_tell"]
-_SUSPICIONS: tuple[Suspicion, ...] = ("common_cause", "step_in_between", "result", "neither", "cannot_tell")
 
 
 @dataclass(frozen=True)
@@ -277,7 +276,8 @@ class _Agent:
 
     def _suspects(self) -> Iterator[Event]:
         idea = self._case.idea
-        others = [c for c in self._table.columns if c not in (idea.column, idea.second)]
+        pair = [c for c in (idea.column, idea.second) if c]
+        others = [c for c in self._table.columns if c not in pair]
         if not others:
             return
         judged: dict[str, Suspicion] = {}
@@ -287,10 +287,14 @@ class _Agent:
                 raise ToolError(f"Answer for exactly these columns: {', '.join(others)}.")
             reasons = {}
             for column, answer in arguments.items():
-                verdict = answer.get("verdict") if isinstance(answer, dict) else None
-                if verdict not in _SUSPICIONS:
-                    raise ToolError(f"The verdict for {column} must be one of {', '.join(_SUSPICIONS)}.")
-                judged[column] = verdict
+                said = []
+                for member in pair:
+                    choices = _directions(column, member)
+                    choice = answer.get(member) if isinstance(answer, dict) else None
+                    if choice not in choices:
+                        raise ToolError(f"For {column} and {member}, answer with one of: {'; '.join(choices)}.")
+                    said.append(choices.index(choice))
+                judged[column] = _suspicion(said)
                 reasons[column] = _checked(answer.get("reason"), self._seen)
             blamed = [self._words.label(c) for c, v in judged.items() if v == "common_cause"]
             return (
@@ -301,7 +305,7 @@ class _Agent:
                 },
             )
 
-        yield from self._required(_suspects_tool(others), judge)
+        yield from self._required(_suspects_tool(others, pair), judge)
         causes = tuple(sorted(c for c, v in judged.items() if v == "common_cause"))
         if not causes:
             return
@@ -534,17 +538,39 @@ def _text(description: str) -> dict[str, Any]:
     return {"type": "string", "description": description}
 
 
-def _suspects_tool(others: list[str]) -> list[dict[str, Any]]:
-    answer = {
-        "type": "object", "additionalProperties": False, "required": ["reason", "verdict"],
-        "properties": {"reason": _text("Why, from what you know."), "verdict": {"type": "string", "enum": list(_SUSPICIONS)}},
-    }
+def _directions(column: str, member: str) -> tuple[str, str, str, str]:
+    return f"{column} causes {member}", f"{member} causes {column}", "neither", "cannot_tell"
+
+
+def _suspicion(said: list[int]) -> Suspicion:
+    """
+    What a column is to the pair, from its direction with each of them, as places in ``_directions``.
+
+    Asked for this in one word, the agent often said "common cause" of a column when it meant that the
+    pattern had one.
+    """
+    causes, caused, _, unsure = range(4)
+    if set(said) == {causes}:
+        return "common_cause"
+    if set(said) == {causes, caused}:
+        return "step_in_between"
+    if unsure in said:
+        return "cannot_tell"
+    return "result" if caused in said else "neither"
+
+
+def _suspects_tool(others: list[str], pair: list[str]) -> list[dict[str, Any]]:
     return [_tool(
         "suspects",
-        "Is another column really behind this pattern? For each one: common_cause if it drives both columns in the "
-        "pattern, step_in_between if the first column acts through it, result if one of them drives it, neither, or "
-        "cannot_tell. Do not guess.",
-        {column: answer for column in others},
+        "Is another column really behind this pattern? For each one, say which way cause runs between it and each "
+        "column in the pattern, directly or through something else. If the two only share a cause, that is neither. "
+        "Do not guess.",
+        {column: {
+            "type": "object", "additionalProperties": False, "required": ["reason", *pair],
+            "properties": {"reason": _text("Why, from what you know.")} | {
+                member: {"type": "string", "enum": list(_directions(column, member))} for member in pair
+            },
+        } for column in others},
     )]
 
 

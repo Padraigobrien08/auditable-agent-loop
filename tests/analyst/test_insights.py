@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from analyst import Budget, Column, Table, find_insights
-from analyst.insights import scan
+from analyst.insights import _directions, _suspicion, scan
 from analyst.investigator import ModelTurn, ModelUnavailable
 from analyst.patterns import link, order, season, trend
 from tests.analyst.scripted import call
@@ -58,10 +58,12 @@ class Agents:
         if asked["name"] == "suspects":
             others = asked["parameters"]["properties"]
             # Only ice cream and swimming really have something else behind them.
-            shared = {"ice_cream", "swimming"} == set(json.loads(messages[1]["content"])["columns_in_it"])
+            pair = json.loads(messages[1]["content"])["columns_in_it"]
+            shared = {"ice_cream", "swimming"} == set(pair)
             causes = ("heat",) if shared else self._causes
             answer = call("suspects", **{
-                c: {"reason": "Because.", "verdict": "common_cause" if c in causes else "neither"} for c in others
+                c: {"reason": "Because.", **{m: f"{c} causes {m}" if c in causes else "neither" for m in pair}}
+                for c in others
             })
             # The tool takes no "why", which the helper adds.
             answer = type(answer)(answer.id, answer.name, json.dumps({k: v for k, v in json.loads(answer.arguments).items() if k != "why"}))
@@ -103,6 +105,19 @@ def test_a_real_pattern_holds_up_and_one_with_a_common_cause_is_explained_away()
             asked.setdefault(e.investigator, []).append(e.tool)
     assert asked[insights[RIVER].investigator] == ["suspects", "no_test", "conclude"]
     assert asked[shared.investigator] == ["suspects", "conclude"]
+
+
+@pytest.mark.parametrize(("answers", "meaning"), [
+    (("heat causes ice", "heat causes swims"), "common_cause"),
+    (("ice causes heat", "heat causes swims"), "step_in_between"),
+    (("ice causes heat", "swims causes heat"), "result"),
+    (("ice causes heat", "neither"), "result"),
+    (("heat causes ice", "neither"), "neither"),
+    (("heat causes ice", "cannot_tell"), "cannot_tell"),
+])
+def test_code_works_out_what_a_column_is_from_which_way_cause_runs(answers, meaning):
+    said = [_directions("heat", member).index(a) for member, a in zip(("ice", "swims"), answers, strict=True)]
+    assert _suspicion(said) == meaning
 
 
 def test_blaming_the_wrong_column_does_not_remove_a_real_pattern():

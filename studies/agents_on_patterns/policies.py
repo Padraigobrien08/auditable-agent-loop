@@ -51,10 +51,11 @@ def as_model(world: World, judge: Judge) -> Model:
         reply: dict[str, Any]
         if asked["name"] == "suspects":
             others = list(asked["parameters"]["properties"])
-            pair = frozenset(json.loads(messages[1]["content"])["columns_in_it"])
-            blamed = judge(world, pair, others)
+            pair = json.loads(messages[1]["content"])["columns_in_it"]
+            blamed = judge(world, frozenset(pair), others)
             name, reply = "suspects", {
-                c: {"reason": "A fixed rule.", "verdict": "common_cause" if c in blamed else "neither"} for c in others
+                c: {"reason": "A fixed rule.", **{m: f"{c} causes {m}" if c in blamed else "neither" for m in pair}}
+                for c in others
             }
         elif asked["name"] == "conclude":
             name, reply = "conclude", {"explanation": "None.", "would_disprove": "None.", "interest": "obvious"}
