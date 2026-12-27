@@ -472,7 +472,17 @@ other two finished and the answer named the gap. The rule was wrong. One look is
 ### F50. The summing up credited what the evidence did not
 *The same three runs.* All three leads said weather explains rides, and two named rain, wind and humidity. Code had found
 no clear sign that any of the three mattered. Code never told the lead so, and the page showed both. The lead is now
-told what clearly helps, and what does not, before it sums up. Not yet checked with a real model.
+told what clearly helps, and what does not, before it sums up. Checked in F51.
+
+### F51. The fixes worked, and two weaknesses are left
+*Practice, three more real team runs on the same days, 2026-12-27.* All three summaries now agree with the evidence, against
+none of three before. No agent was refused when it wanted to stop, against seven times. The questions were about habits,
+not single days.
+- **Still weak**: several questions asked about what code's search had already settled, such as whether working days differ
+  by hour. None of 15 tries was kept, so in six team runs the team has added nothing to the search.
+- **Another fault of ours**: one report was lost again, because the money kept back for it was less than one turn costs.
+  An investigator now stops while it can still pay for it.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-team-practice-2/`
 
 ## Predictions, written before the results
 
@@ -505,7 +515,8 @@ told what clearly helps, and what does not, before it sums up. Not yet checked w
 | Explain, bikes practice | 5 | $0.05 |
 | Explain, freer agent on bikes | 5 | $0.33 |
 | Explain, team on bikes | 3 | $0.22 |
-| **Total** | **968** | **$7.14** (from unrounded figures) |
+| Explain, team on bikes, after fixes | 3 | $0.17 |
+| **Total** | **971** | **$7.30** (from unrounded figures) |
 
 ## For the write-up
 

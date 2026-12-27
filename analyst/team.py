@@ -32,8 +32,11 @@ from .workbench import ToolError
 MOST_INVESTIGATORS, MOST_ROUNDS = 3, 2
 #: How long one round of investigators may take before the lead goes on without the late ones.
 ROUND_SECONDS = 120.0
-#: Kept back for the lead's own answers, and by each investigator for its report.
-_LEAD_KEEPS, _REPORT_KEEPS = 0.2, 0.2
+#: The share of the money kept back for the lead's own answers.
+_LEAD_KEEPS = 0.2
+#: An investigator stops looking while it can still pay for one more turn and its report. Each costs a little
+#: more than the one before, because the conversation grows.
+_TURNS_KEPT = 2.5
 
 _LEAD_PROMPT = """\
 You lead a small team investigating one column of a table with one row for every {every}: what goes with it, and why \
@@ -117,7 +120,7 @@ class _Investigator(_Explorer):
         self._regression = lead._regression.on(lead._table.frame)
         self._spec, self._left_out, self._made = lead._spec, list(lead._left_out), dict(lead._made)
         self.report: dict[str, str] = {}
-        self._looked = False
+        self._looked, self._spent_before = False, 0.0
         self.tell({"your_question": job.question, "it_is_about": job.about, "others_are_asking": others})
 
     def work(self) -> Iterator[Event | Found]:
@@ -130,7 +133,8 @@ class _Investigator(_Explorer):
             yield from self.require([_report_tool()], self._report)
 
     def _must_stop(self) -> bool:
-        return self._stop.is_set() or self.spent >= self._limit * (1 - _REPORT_KEEPS)
+        last_turn, self._spent_before = self.spent - self._spent_before, self.spent
+        return self._stop.is_set() or self.spent + _TURNS_KEPT * last_turn > self._limit
 
     def _may_stop(self) -> bool:
         """One look is enough: "there is nothing here" can be the right answer to its question."""

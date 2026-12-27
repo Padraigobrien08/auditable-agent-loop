@@ -225,6 +225,21 @@ def test_the_money_is_shared_and_the_limit_holds():
     assert sum(e.tool == "report" for e in events) == 4  # Enough is kept back for every report.
 
 
+@pytest.mark.parametrize("limit", [0.10, 0.13, 0.17, 0.21])
+def test_every_investigator_can_still_pay_for_its_report(limit):
+    looks = [call("look_at", why="x", when=f"2020-02-{d:02d}") for d in range(1, 13)]
+    team = Team([_jobs(WEATHER, TIMES), ENOUGH], {WEATHER: looks, TIMES: list(looks)}, cost_usd=0.003)
+
+    def dearer(messages, tools):
+        turn = team(messages, tools)
+        # A turn costs more the longer the conversation, as with a real model.
+        return ModelTurn(tool_calls=turn.tool_calls, cost_usd=0.002 + 0.0002 * len(messages))
+
+    events, answer = _run(dearer, limit=limit)
+    assert answer.gaps == [] and sum(e.tool == "report" and e.ok for e in events) == 2
+    assert events[-1].cost_usd <= limit
+
+
 def test_a_visitor_who_leaves_stops_the_team():
     going = threading.Event()
 
