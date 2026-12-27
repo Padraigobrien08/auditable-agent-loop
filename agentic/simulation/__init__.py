@@ -1,4 +1,4 @@
-"""What-if simulation: fit how inputs move an outcome, then replay the past with them changed."""
+"""What-if simulation: fit how inputs move an outcome, then work out what changing them does."""
 
 from .drivers import (
     DriverEffect,
@@ -7,17 +7,14 @@ from .drivers import (
     UnusableDataError,
     fit_driver_model,
 )
-from .replay import Ratio, ReplayPoint, ReplayResult, outcome_ratio, replay
+from .ratio import Ratio, outcome_ratio
 
 __all__ = [
     "DriverEffect",
     "DriverModel",
     "Ratio",
-    "ReplayPoint",
-    "ReplayResult",
     "SimulationError",
     "UnusableDataError",
     "fit_driver_model",
     "outcome_ratio",
-    "replay",
 ]

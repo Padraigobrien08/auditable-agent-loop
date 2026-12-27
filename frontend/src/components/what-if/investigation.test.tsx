@@ -60,7 +60,7 @@ function openStream(): Response {
 }
 
 async function begin() {
-  render(<Investigation dataset="shop-sales" question="What if we doubled our ad spend?" />);
+  render(<Investigation dataset="shop-sales" examples={["What if we doubled our ad spend?", "What if we raised prices by 10%?"]} />);
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Find out" })));
 }
 
@@ -146,4 +146,16 @@ it("reads events split across chunks, including inside a character", async () =>
   const read = [];
   for await (const e of readEvents(body)) read.push(e.summary);
   expect(read).toEqual(["£5 × 2"]);
+});
+
+it("sends the question the person typed", async () => {
+  render(<Investigation dataset="shop-sales" examples={["What if we doubled our ad spend?", "What if we raised prices by 10%?"]} />);
+  const box = screen.getByLabelText<HTMLInputElement>("Your question");
+  fireEvent.click(screen.getByRole("button", { name: "What if we raised prices by 10%?" }));
+  expect(box.value).toBe("What if we raised prices by 10%?");
+  fireEvent.change(box, { target: { value: " What if we halved the emails? " } });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Find out" })));
+  const [url, init] = vi.mocked(fetch).mock.calls[0];
+  expect(url).toBe("/api/what-if/shop-sales/ask");
+  expect(JSON.parse(String(init?.body))).toEqual({ question: "What if we halved the emails?" });
 });

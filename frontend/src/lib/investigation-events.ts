@@ -33,13 +33,66 @@ export type Finding = {
   models_kept: number;
 };
 
+export type Insight = {
+  /** Whose investigation it came from, matching `InvestigationEvent.investigator`. */
+  investigator: string;
+  /** `could_not_check`: the held-back months could not have shown it either way. */
+  status: "held_up" | "did_not_hold" | "could_not_check" | "explained_away";
+  headline: string;
+  detail: string;
+  interest: "obvious" | "worth_knowing" | null;
+  explanation: string | null;
+  would_disprove: string | null;
+};
+
+export type Report = { insights: Insight[]; ideas_tried: number; explored: string; held_back: string };
+
+export type Claim = {
+  /** `no_clear_sign`: it did not clearly help even on the earlier months, so it was not tested again. */
+  status: "held_up" | "did_not_hold" | "could_not_check" | "no_clear_sign";
+  about: "column" | "change";
+  headline: string;
+  detail: string;
+  /** The agent's words, which code cannot check. */
+  meaning: string | null;
+};
+
+export type OddPeriod = {
+  when: string;
+  miss: string;
+  seen: string;
+  event: string | null;
+  /** What an outside source recorded that day. Missing in older recordings. */
+  record?: string | null;
+  source?: string | null;
+  /** The agent's own word for how sure it is. Code checks only `recorded`, against the record. */
+  sure: "recorded" | "know" | "guess" | "no_idea";
+};
+
+export type Explanation = {
+  target: string;
+  headline: string;
+  detail: string;
+  claims: Claim[];
+  odd_periods: OddPeriod[];
+  /** What is missing because an investigator failed or ran out of time. */
+  gaps: string[];
+  left_out: string[];
+  experiments: number;
+  kept: number;
+  explored: string;
+  held_back: string;
+  explanation: string | null;
+  would_disprove: string | null;
+};
+
 export type InvestigationEvent = {
   investigator: string;
   seq: number;
   round: number;
   /** Code runs the standard checks; the agent picks the rest. Missing in older recordings. */
   by?: "agent" | "code";
-  kind: "started" | "step" | "finding" | "failed";
+  kind: "started" | "step" | "finding" | "report" | "explanation" | "failed";
   tool: string | null;
   why: string | null;
   arguments: Record<string, unknown>;
@@ -47,8 +100,27 @@ export type InvestigationEvent = {
   result: Record<string, unknown>;
   ok: boolean;
   finding: Finding | null;
+  report?: Report | null;
+  explanation?: Explanation | null;
   cost_usd: number;
 };
+
+export type SavedRunSummary = {
+  id: string;
+  dataset: string;
+  target: string;
+  mode: string;
+  /** `interrupted`: it went quiet without ending, as when the server restarts. */
+  status: "running" | "finished" | "stopped" | "failed" | "interrupted";
+  headline: string | null;
+  cost_usd: number;
+  created_at: string;
+};
+
+export type SavedRun = SavedRunSummary & { events: InvestigationEvent[] };
+
+/** `live`: whether a new run can be started on this server. */
+export type SavedRuns = { live: boolean; runs: SavedRunSummary[] };
 
 /** Reads newline-delimited JSON, holding back a line until all of it has arrived. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<InvestigationEvent> {
@@ -67,6 +139,31 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
   } finally {
     reader.releaseLock();
   }
+}
+
+export type Lane = { question: string; steps: InvestigationEvent[] };
+
+/**
+ * A team's steps in the order to show them: the lead's one by one, and each round of investigators as lanes
+ * side by side. Lanes come from the lead's list of questions, so they do not move as steps arrive.
+ */
+export function groupByTeam(events: InvestigationEvent[]): (InvestigationEvent | Lane[])[] {
+  const items: (InvestigationEvent | Lane[])[] = [];
+  let lanes: Lane[] = [];
+  for (const event of events) {
+    if (event.kind !== "step") continue;
+    const lane = lanes.find((l) => l.question === event.arguments.job);
+    if (lane) {
+      lane.steps.push(event);
+      continue;
+    }
+    items.push(event);
+    if (event.tool === "assign" && event.ok) {
+      lanes = ((event.result.jobs ?? []) as string[]).map((question) => ({ question, steps: [] }));
+      items.push(lanes);
+    }
+  }
+  return items;
 }
 
 /** Steps the agent asked for at the same time share a round, so they are shown together. */

@@ -2,6 +2,7 @@
 
 from backend.db.base import Base
 from backend.models.analysis_run import AnalysisRun
+from backend.models.analyst_run import AnalystRun, AnalystRunEvent
 from backend.models.artifact import Artifact
 from backend.models.chat_message import ChatMessage
 from backend.models.conversation import Conversation
@@ -55,6 +56,8 @@ __all__ = [
     "AgentDecisionRow",
     "AnalysisRun",
     "AnalysisRunStatus",
+    "AnalystRun",
+    "AnalystRunEvent",
     "Artifact",
     "ArtifactKind",
     "Base",

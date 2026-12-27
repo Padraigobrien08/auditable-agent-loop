@@ -1,0 +1,29 @@
+total: average 155 an hour, 2011-01-01 to 2012-05-01
+typical miss 116.7 from hour and month alone, 90.4 with the plain regression
+round 1: 10 of 79 pass
+  split workday hour_of_day: p=0.00000, 90.4 to 72.9
+  split temperature hour_of_day: p=0.00001, 90.4 to 86.6
+  split days_open hour_of_day: p=0.00470, 90.4 to 88.6
+  together temperature days_open: p=0.02249, 90.4 to 89.0
+  delay temperature 1: p=0.01938, 90.4 to 90.0
+  delay humidity 1: p=0.00208, 90.4 to 90.0
+round 2: 16 of 78 pass
+  split temperature hour_of_day: p=0.00000, 72.9 to 68.8
+  split days_open hour_of_day: p=0.00003, 72.9 to 70.6
+  split humidity temperature: p=0.04776, 72.9 to 71.7
+  delay humidity 1: p=0.00000, 72.8 to 72.0
+  delay temperature 1: p=0.00218, 72.8 to 72.0
+  split wet hour_of_day: p=0.00121, 72.9 to 72.2
+round 3: 15 of 77 pass
+  split days_open hour_of_day: p=0.00000, 68.8 to 64.2
+  together temperature days_open: p=0.01753, 68.8 to 67.1
+  delay humidity 1: p=0.00000, 68.8 to 67.8
+  delay temperature 1: p=0.00728, 68.8 to 67.9
+  split wet hour_of_day: p=0.00484, 68.8 to 68.0
+  delay humidity 2: p=0.00833, 68.8 to 68.5
+round 4: 5 of 76 pass
+  together temperature days_open: p=0.00039, 64.2 to 62.4
+  split wet hour_of_day: p=0.00403, 64.2 to 63.4
+  delay humidity 1: p=0.00000, 64.4 to 63.5
+  delay temperature 1: p=0.00917, 64.4 to 63.6
+  split humidity hour_of_day: p=0.04777, 64.2 to 63.9

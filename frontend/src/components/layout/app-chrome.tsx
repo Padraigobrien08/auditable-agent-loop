@@ -42,7 +42,9 @@ export function AppChrome({ user, children }: { user: CurrentUser | null; childr
     pathname.startsWith("/projects") ||
     pathname.startsWith("/artifacts") ||
     pathname.startsWith("/demos") ||
-    pathname.startsWith("/what-if")
+    pathname.startsWith("/what-if") ||
+    pathname.startsWith("/insights") ||
+    pathname.startsWith("/explain")
   ) {
     return (
       <div className="app-skin min-h-screen bg-[var(--background)] text-[var(--foreground)]">{shell}</div>

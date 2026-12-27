@@ -9,7 +9,7 @@ unpriced calls would never bind.
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 
 import structlog
@@ -102,15 +102,23 @@ def openai_model(settings: Settings) -> Model:
     return call
 
 
-def start_investigation(slug: str, question: str, settings: Settings) -> Iterator[Event]:
-    """Check everything that can refuse, then return the stream of events."""
+def run_live(label: str, settings: Settings, start: Callable[[Model, float], Iterator[Event]]) -> Iterator[Event]:
+    """Check everything that can refuse, then return the events, counted against today's limit."""
     if not settings.analyst_live_enabled:
         raise LiveRunsUnavailable
-    data = dataset_for_analyst(slug)
     model = openai_model(settings)
     limit = settings.analyst_max_cost_usd
     daily_spend.reserve(limit, settings.analyst_daily_cost_usd)
-    return _run(question, investigate(question, data, Budget(max_cost_usd=limit), model), limit)
+    return _run(label, start(model, limit), limit)
+
+
+def start_investigation(slug: str, question: str, settings: Settings) -> Iterator[Event]:
+    if not settings.analyst_live_enabled:
+        raise LiveRunsUnavailable
+    data = dataset_for_analyst(slug)
+    return run_live(
+        question, settings, lambda model, limit: investigate(question, data, Budget(max_cost_usd=limit), model)
+    )
 
 
 def revise(slug: str, request: ReviseRequest) -> Finding:

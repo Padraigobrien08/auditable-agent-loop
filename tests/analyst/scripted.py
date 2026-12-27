@@ -18,7 +18,7 @@ def shop() -> Dataset:
     return Dataset(pd.read_csv(sales.OUTPUT), "week")
 
 
-def call(name: str, **arguments: Any) -> ToolCall:
+def call(name: str, /, **arguments: Any) -> ToolCall:
     return ToolCall(id=f"call_{name}", name=name, arguments=json.dumps({"why": "Because.", **arguments}))
 
 

@@ -1,0 +1,28 @@
+2011-01-01 2012-05-01 wet days 17 missing 0 zero humidity 1
+
+## total: mean 3671; miss: month only 1890 -> regression 936 {'temperature': 979, 'humidity': -344, 'wind': -200, 'workday': 42, 'wet': -234, 'days_open': 751}
+   dropping each helps? {'temperature': 0.0, 'humidity': 0.008, 'wind': 0.047, 'workday': 0.611, 'wet': 0.052, 'days_open': 0.087}
+  round 1: 1 of 127 pass
+     together wind workday  p=0.0139 936->920
+  round 2: 0 of 126 pass
+
+## casual: mean 689; miss: month only 622 -> regression 412 {'temperature': 330, 'humidity': -88, 'wind': -83, 'workday': -294, 'wet': -51, 'days_open': 76}
+   dropping each helps? {'temperature': 0.0, 'humidity': 0.063, 'wind': 0.005, 'workday': 0.0, 'wet': 0.141, 'days_open': 0.524}
+  round 1: 3 of 127 pass
+     split workday temperature  p=0.0254 412->378
+     together temperature days_open  p=0.0058 412->392
+     together wind workday  p=0.0172 412->403
+  round 2: 1 of 126 pass
+     together wind workday  p=0.0177 378->374
+  round 3: 0 of 125 pass
+
+## registered: mean 2982; miss: month only 1524 -> regression 679 {'temperature': 652, 'humidity': -257, 'wind': -116, 'workday': 336, 'wet': -182, 'days_open': 674}
+   dropping each helps? {'temperature': 0.0, 'humidity': 0.02, 'wind': 0.176, 'workday': 0.0, 'wet': 0.054, 'days_open': 0.203}
+  round 1: 3 of 127 pass
+     split humidity days_open  p=0.0131 679->671
+     together wind workday  p=0.0418 679->673
+     together humidity days_open  p=0.0207 679->687
+  round 2: 2 of 126 pass
+     together wind workday  p=0.0332 671->667
+     split humidity time_of_year  p=0.0388 671->667
+  round 3: 0 of 125 pass

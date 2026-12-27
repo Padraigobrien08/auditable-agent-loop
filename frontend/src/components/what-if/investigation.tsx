@@ -197,7 +197,8 @@ function Answer({ dataset, original }: Readonly<{ dataset: string; original: Fin
   );
 }
 
-export function Investigation({ dataset, question }: Readonly<{ dataset: string; question: string }>) {
+export function Investigation({ dataset, examples }: Readonly<{ dataset: string; examples: string[] }>) {
+  const [question, setQuestion] = useState(examples[0] ?? "");
   const [events, setEvents] = useState<InvestigationEvent[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [problem, setProblem] = useState<string | null>(null);
@@ -219,7 +220,7 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
       const res = await fetch(`/api/what-if/${encodeURIComponent(dataset)}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question: question.trim() }),
         signal: current.signal,
       });
       if (!res.ok || !res.body) {
@@ -245,23 +246,51 @@ export function Investigation({ dataset, question }: Readonly<{ dataset: string;
 
   return (
     <section aria-label="Investigation" className="text-[15px] leading-relaxed">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className={finding ? "text-lg text-[var(--muted)]" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>
-          {question}
-        </h1>
+      <h1 className={finding ? "text-lg text-[var(--muted)]" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>
+        Ask a what-if question
+      </h1>
+      <form
+        className="mt-4 flex flex-wrap gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (running) controller.current?.abort();
+          else void start();
+        }}
+      >
+        <input
+          aria-label="Your question"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          readOnly={running}
+          required
+          minLength={5}
+          maxLength={300}
+          className="min-w-0 flex-1 basis-72 rounded-control border border-[var(--border)] bg-transparent px-4 py-2.5 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        />
         <button
-          type="button"
-          onClick={running ? () => controller.current?.abort() : start}
+          type="submit"
           className="rounded-control bg-[var(--chat-primary)] px-5 py-2.5 font-medium text-[var(--chat-primary-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
         >
-          {running ? "Stop" : status === "idle" ? "Find out" : "Run again"}
+          {running ? "Stop" : "Find out"}
         </button>
-      </div>
+      </form>
       {status === "idle" ? (
-        <p className="mt-3 max-w-[60ch] text-[var(--muted)]">
-          Code runs the standard checks on the shop’s past sales. Then an agent looks for reasons the answer is
-          wrong. You can watch both work.
-        </p>
+        <>
+          <ul aria-label="Example questions" className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+            {examples.map((example) => (
+              <li key={example}>
+                <button type="button" onClick={() => setQuestion(example)} className="py-1 text-left underline underline-offset-4">
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 max-w-[60ch] text-[var(--muted)]">
+            The data is three years of weekly sales from a made-up shop: price, ad spend, web visits, emails
+            sent and a rival’s price. Code runs the standard checks, and an agent judges what causes what. You can
+            watch both work.
+          </p>
+        </>
       ) : null}
 
       {finding ? <Answer dataset={dataset} original={finding} /> : null}

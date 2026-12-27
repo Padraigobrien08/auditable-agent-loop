@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 import scripts.build_sales_dataset as sales
-from agentic.simulation import SimulationError, UnusableDataError, fit_driver_model, outcome_ratio, replay
+from agentic.simulation import SimulationError, UnusableDataError, fit_driver_model, outcome_ratio
 from agentic.simulation.drivers import RANGE_LEVEL, t_critical
 
 
@@ -58,19 +58,9 @@ def test_short_data_does_not_claim_a_season():
     assert model.peak_month is None
 
 
-def test_replay_moves_every_period_by_the_same_ratio_and_flags_extrapolation():
-    frame = _frame()
-    model = _fit(frame)
-    result = replay(frame, model, time_column="week", changes={"price": 0.10})
-    assert all(p.value == pytest.approx(p.actual * result.ratio.value) for p in result.points)
-    assert all(p.low < p.value < p.high for p in result.points)
-    assert result.periods_outside_data["price"] == int((frame["price"] * 1.1 > 23).sum())
-
-
 def test_no_change_is_exactly_the_past():
-    frame = _frame()
-    result = replay(frame, _fit(frame), time_column="week", changes={})
-    assert (result.ratio.value, result.ratio.low, result.ratio.high) == (1.0, 1.0, 1.0)
+    ratio = outcome_ratio(_fit(_frame()), {})
+    assert (ratio.value, ratio.low, ratio.high) == (1.0, 1.0, 1.0)
 
 
 def test_an_assumption_replaces_the_estimate_and_its_range():

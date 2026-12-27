@@ -13,6 +13,7 @@ from analyst import Dataset
 from backend.api.routes import what_if
 from backend.config.settings import Settings
 from backend.services import analyst_service
+from studies.agent_on_top.shops import build as build_shop
 from studies.agent_vs_script.worlds import build
 from tests.analyst.scripted import GOOD_RUN, QUESTION, Scripted
 
@@ -104,3 +105,16 @@ def test_a_correction_is_answered_without_a_model_or_live_runs(client, monkeypat
     for bad in ({"verdicts": {"nope": "cannot_tell"}}, {"verdicts": {"store_visits": "x"}},
                 {"changes": {}}, {"changes": {"ad_spend": -1}}, {"outcome": "nope"}):
         assert app.post(url, json={**body, **bad}).status_code == 422
+
+
+def test_the_demo_shop_needs_the_judgement(client):
+    # Made by the study's generator, so its true answer is known: doubling ads adds 12.4%.
+    shop = build_shop("both", 4)
+    data = analyst_service.dataset_for_analyst("shop-sales")
+    assert data.frame.to_dict("list") == shop.frame.to_dict("list")
+    body = {"outcome": "units_sold", "changes": {"ad_spend": 1.0}}
+    url = "/what-if/shop-sales/revise"
+    app = client()
+    assert "no clear sign" in app.post(url, json=body).json()["headline"]
+    judged = app.post(url, json={**body, "verdicts": {"web_visits": "caused_by_change"}}).json()
+    assert judged["outcomes"][0]["value"] == pytest.approx(shop.truth, abs=0.02)
