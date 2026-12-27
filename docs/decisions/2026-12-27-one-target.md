@@ -43,7 +43,8 @@ would be harder to read, and hidden tries harder to count. It is the next step i
 ## The team, `?mode=team`
 
 Built 2026-12-27 in `analyst/team.py`, because five copies of one agent all did the same thing (F45). The page
-`/explain` runs it and shows the investigators side by side. It has run only with scripted agents.
+`/explain` runs it and shows the investigators side by side. *First three real
+runs, 2026-12-27:* different questions, nothing broke, and four faults of ours came to light (F48 to F50).
 
 1. The lead says which columns are results. Code runs its search once, for everyone.
 2. The lead gives up to three investigators different questions. They work at the same time.

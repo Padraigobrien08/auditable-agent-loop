@@ -39,10 +39,11 @@ _LEAD_PROMPT = """\
 You lead a small team investigating one column of a table with one row for every {every}: what goes with it, and why \
 it is sometimes far from what you would expect. Code has fitted a regression on the other columns, tried every simple \
 change to it, and does all the calculation. Your investigators can look closely at any {period}, make new columns out \
-of what they know about the world, and test them. Answer each question by calling the tool you are given.
+of what they know about the world, and test them. They have only this table: they cannot look up news or records. Answer each question by calling the tool you are given.
 
 Give each investigator a different job, so they do not repeat each other. A good job is a question about people or \
-events in the real world that new columns could answer, not a wish to try every combination. You see an earlier \
+habits in the real world that new columns could answer. It is about something that happens again and again, not about \
+one {period}. You see an earlier \
 period only. What is left is tested on a later one.
 
 Write in one or two short, plain sentences for someone who is not a statistician. Say when something is your guess. A \
@@ -116,6 +117,7 @@ class _Investigator(_Explorer):
         self._regression = lead._regression.on(lead._table.frame)
         self._spec, self._left_out, self._made = lead._spec, list(lead._left_out), dict(lead._made)
         self.report: dict[str, str] = {}
+        self._looked = False
         self.tell({"your_question": job.question, "it_is_about": job.about, "others_are_asking": others})
 
     def work(self) -> Iterator[Event | Found]:
@@ -129,6 +131,10 @@ class _Investigator(_Explorer):
 
     def _must_stop(self) -> bool:
         return self._stop.is_set() or self.spent >= self._limit * (1 - _REPORT_KEEPS)
+
+    def _may_stop(self) -> bool:
+        """One look is enough: "there is nothing here" can be the right answer to its question."""
+        return self._looked or self._experiments > 0
 
     def _found(self, event: Event) -> Found:
         p, why = float(event.result["p"]), event.why or ""
@@ -148,13 +154,15 @@ class _Investigator(_Explorer):
 
     def _act(self, name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         if name != "worst_misses":
-            return super()._act(name, arguments)
+            answer = super()._act(name, arguments)
+            self._looked = self._looked or name == "look_at"
+            return answer
         conditions = self._conditions(arguments.get("conditions"))
         rows = np.min([self._rows_where(c) for c in conditions], axis=0) == 1
         lines = [f"{p.when}: {p.miss}" for p in self._odd_periods(5, rows)]
         if not lines:
             raise ToolError("There are too few rows like that. Use wider limits.")
-        self._usable = True
+        self._usable = self._looked = True
         where = " and ".join(self._in_words(c) for c in conditions)
         self._to_show = {"worst_misses": lines}
         return f"{where[0].upper()}{where[1:]}, the worst is {lines[0]}.", {"rows": lines}
@@ -165,7 +173,8 @@ class _Investigator(_Explorer):
 
 
 class _Lead(_Explorer):
-    prompt_version = 1
+    prompt_version = 2
+    shows_worst = False  # It made the lead ask about single days.
 
     def __init__(self, table: Table, target: str, limit: float, model: Model, seconds: float) -> None:
         super().__init__(table, target, limit, model, "team", _LEAD_PROMPT)
@@ -384,7 +393,7 @@ def _work(name: str, investigator: _Investigator, inbox: queue.SimpleQueue[tuple
 
 
 def _report_tool() -> dict[str, Any]:
-    return tool("report", "Tell your lead what you found.", {
+    return tool("report", "Tell your lead what you found. If there is nothing there, say so.", {
         "answer": text("Your answer to the question, going by what code kept and did not keep."),
         "unexplained": text("What you still cannot explain, and what you would look at next."),
     })

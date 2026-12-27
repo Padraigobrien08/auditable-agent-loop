@@ -260,3 +260,23 @@ def test_no_agent_sees_the_later_days():
     told = "".join(team.told)
     assert worst.result["rows"][4] in told
     assert "August 2020" not in told and "September 2020" not in told
+
+
+def test_an_investigator_may_look_and_say_there_is_nothing_there():
+    look = call("look_at", why="x", when="2020-02-10")
+    events, answer = _run(Team([_jobs(WEATHER), ENOUGH], {WEATHER: [STOP, look, STOP]}))
+    stops = [e.ok for e in events if e.tool == "stop"]
+    assert stops == [False, True]  # Not before it has looked at anything.
+    assert answer.gaps == []
+
+
+def test_a_refused_step_still_records_what_was_asked():
+    events, _ = _run(Team([_jobs(WEATHER), ENOUGH], {WEATHER: [call("look_at", why="x", when="last week"), STORM]}))
+    assert next(e for e in events if not e.ok).arguments["when"] == "last week"
+
+
+def test_the_lead_is_told_what_counts_before_it_sums_up():
+    team = Team([_jobs(TIMES), ENOUGH], {TIMES: [WEEKEND]})
+    _run(team)
+    told = json.loads(json.loads(team.told[-1])[-1]["content"])["before_you_sum_up"]
+    assert "“weekend”" in told["clearly_helps"] and not set(told["clearly_helps"]) & set(told["no_clear_sign_it_matters"])

@@ -25,7 +25,7 @@ from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, 
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 5
+PROMPT_VERSION = 6
 MOST_EXPERIMENTS = 4
 _ALLOWED = 0.05
 _WORST_PERIODS = 3
@@ -104,6 +104,7 @@ class _Explainer(Conversation):
         try:
             yield from self._investigate(reached)
             if reached:
+                self.tell({"before_you_sum_up": self._what_counts()})
                 yield from self.require([_conclude_tool()], self._conclude)
         except ModelUnavailable:
             reached = False
@@ -112,6 +113,14 @@ class _Explainer(Conversation):
         yield self.step("answer", by="code").model_copy(
             update={"kind": "explanation", "tool": None, "explanation": self._answer()}
         )
+
+    def _what_counts(self) -> dict[str, list[str]]:
+        """So that the summing up does not credit columns the evidence does not. Earlier period only."""
+        helps = {c: self._regression.compare(self._spec.without(c), self._spec).better for c in self._spec.columns}
+        return {
+            "clearly_helps": [self._label(c) for c, yes in helps.items() if yes],
+            "no_clear_sign_it_matters": [self._label(c) for c, yes in helps.items() if not yes],
+        }
 
     def _investigate(self, reached: bool) -> Iterator[Event]:
         if self._chooser == "code":
@@ -526,7 +535,8 @@ def _events_tool(names: list[str]) -> dict[str, Any]:
 
 
 def _conclude_tool() -> dict[str, Any]:
-    return tool("conclude", "Sum up what you learned, before the final test.", {
+    return tool("conclude", "Sum up what you learned, before the final test. Go by what clearly helps. Do not credit "
+                "anything with no clear sign that it matters.", {
         "explanation": text("What probably explains the column, and what stayed unexplained."),
         "would_disprove": text("What we would see, in any data, if that explanation were wrong."),
     })

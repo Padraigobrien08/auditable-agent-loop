@@ -131,6 +131,9 @@ class _Explorer(_Explainer):
     def _must_stop(self) -> bool:
         return False
 
+    def _may_stop(self) -> bool:
+        return self._experiments > 0
+
     def _explain_what_is_kept(self) -> None:
         """What each result means is why the agent tried it, which it said before it saw the result."""
         for name in (c for c in self._made if c in self._spec.columns):
@@ -159,7 +162,7 @@ class _Explorer(_Explainer):
         elif name == "search":
             answer = self._search_once()
         elif name == "stop":
-            if not self._experiments:
+            if not self._may_stop():
                 raise ToolError("Nothing has been tried yet. Try your best idea first, or let code search.")
             self._stopped, answer = True, ("Stopped looking.", {})
         else:

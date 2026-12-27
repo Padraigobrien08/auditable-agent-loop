@@ -59,7 +59,7 @@ class Conversation:
                 self._seen |= numbers_in(reply)
                 self._messages.append({"role": "tool", "tool_call_id": call.id, "content": _json(reply)})
                 yield self.step(
-                    call.name, why=why, arguments={} if error else arguments, ok=error is None,
+                    call.name, why=why, arguments=arguments, ok=error is None,
                     summary=error or summary, result=result,
                 )
             if done:

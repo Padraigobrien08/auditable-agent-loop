@@ -455,6 +455,25 @@ said "no idea" 30 times out of 30, though the prompt names Washington DC and the
 were refused, 4 of them for making a column it already had. A run cost $0.04 to $0.07, six times the fixed version,
 because each turn sends the whole conversation again: the last turns cost about twice the first.
 
+### F48. A team did more varied work for about the price of one agent
+*Practice, three real team runs on bikes up to 1 May 2012, 2026-12-27.* Each lead gave three investigators different
+questions. Nine investigators took 67 turns at $0.07 a run, where one free agent had taken 8 to 14 turns for $0.04
+to $0.07 (F47): short conversations are cheap. They looked at seven different days between them, against four before,
+and one looked at 27 August 2011 for the first time.
+- **Do not claim**: that a team finds more. None of its 13 tries was kept. Code's search had already taken what was easy.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-team-practice/`
+
+### F49. A rule meant to stop laziness lost a report
+*The same three runs.* An investigator could not stop until it had tried something. Seven of the 15 refusals were for that.
+One looked at 27 August, saw rain and much stronger wind, and rightly said there was nothing repeatable to test. It was
+refused three times, ran out of its allowance, and its report was lost. The engine did what it should: the
+other two finished and the answer named the gap. The rule was wrong. One look is now enough to stop.
+
+### F50. The summing up credited what the evidence did not
+*The same three runs.* All three leads said weather explains rides, and two named rain, wind and humidity. Code had found
+no clear sign that any of the three mattered. Code never told the lead so, and the page showed both. The lead is now
+told what clearly helps, and what does not, before it sums up. Not yet checked with a real model.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -485,7 +504,8 @@ because each turn sends the whole conversation again: the last turns cost about 
 | Explain, first runs | 5 | $0.06 |
 | Explain, bikes practice | 5 | $0.05 |
 | Explain, freer agent on bikes | 5 | $0.33 |
-| **Total** | **965** | **$6.92** (from unrounded figures) |
+| Explain, team on bikes | 3 | $0.22 |
+| **Total** | **968** | **$7.14** (from unrounded figures) |
 
 ## For the write-up
 
