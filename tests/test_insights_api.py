@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import insights
 from backend.config.settings import Settings
-from backend.services import analyst_service
+from backend.services import analyst_run_service, analyst_service
 from tests.analyst.scripted import call
 from tests.analyst.test_explain import Agent
 from tests.analyst.test_insights import Agents
@@ -24,6 +24,8 @@ def client(monkeypatch: pytest.MonkeyPatch):
     app = FastAPI()
     app.include_router(insights.router)
     monkeypatch.setattr(analyst_service, "daily_spend", analyst_service.DailySpend())
+    # Saving is tested in test_saved_runs.py; here it must not touch a real database.
+    monkeypatch.setattr(analyst_run_service, "begin", lambda *args: None)
 
     def configure(**settings):
         monkeypatch.setattr(insights, "get_settings", lambda: Settings(**settings))

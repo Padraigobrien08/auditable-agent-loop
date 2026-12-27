@@ -102,6 +102,23 @@ export type InvestigationEvent = {
   cost_usd: number;
 };
 
+export type SavedRunSummary = {
+  id: string;
+  dataset: string;
+  target: string;
+  mode: string;
+  /** `interrupted`: it went quiet without ending, as when the server restarts. */
+  status: "running" | "finished" | "stopped" | "failed" | "interrupted";
+  headline: string | null;
+  cost_usd: number;
+  created_at: string;
+};
+
+export type SavedRun = SavedRunSummary & { events: InvestigationEvent[] };
+
+/** `live`: whether a new run can be started on this server. */
+export type SavedRuns = { live: boolean; runs: SavedRunSummary[] };
+
 /** Reads newline-delimited JSON, holding back a line until all of it has arrived. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<InvestigationEvent> {
   const reader = body.getReader();

@@ -24,8 +24,13 @@ export async function proxyLiveRun(req: Request, path: string): Promise<Response
       const detail = MESSAGES[upstream.status] ?? "The investigation could not start.";
       return NextResponse.json({ detail }, { status: upstream.ok ? 502 : upstream.status });
     }
+    const runId = upstream.headers.get("X-Run-Id");
     return new Response(upstream.body, {
-      headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" },
+      headers: {
+        "Content-Type": "application/x-ndjson",
+        "Cache-Control": "no-store",
+        ...(runId ? { "X-Run-Id": runId } : {}),
+      },
     });
   } catch {
     return NextResponse.json({ detail: "The investigation could not start." }, { status: 502 });

@@ -1363,6 +1363,58 @@
         "title": "ChatMessageStatus",
         "type": "string"
       },
+      "Claim": {
+        "additionalProperties": false,
+        "description": "One thing the final regression says, and whether it still held on later months.",
+        "properties": {
+          "about": {
+            "enum": [
+              "column",
+              "change"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "headline": {
+            "description": "Written by code from the numbers, never by the model.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "meaning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meaning"
+          },
+          "status": {
+            "enum": [
+              "held_up",
+              "did_not_hold",
+              "could_not_check",
+              "no_clear_sign"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "about",
+          "headline",
+          "detail"
+        ],
+        "title": "Claim",
+        "type": "object"
+      },
       "ConclusionItem": {
         "properties": {
           "caveats": {
@@ -2508,6 +2560,138 @@
         "title": "EvaluationStatus",
         "type": "string"
       },
+      "Event": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Arguments",
+            "type": "object"
+          },
+          "by": {
+            "default": "agent",
+            "enum": [
+              "agent",
+              "code"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "cost_usd": {
+            "default": 0.0,
+            "description": "Total spent so far, by the whole team if there is one.",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Finding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "investigator": {
+            "title": "Investigator",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "started",
+              "step",
+              "finding",
+              "report",
+              "explanation",
+              "failed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Result",
+            "type": "object"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "investigator",
+          "seq",
+          "round",
+          "kind"
+        ],
+        "title": "Event",
+        "type": "object"
+      },
       "EventItem": {
         "properties": {
           "created_at": {
@@ -2816,6 +3000,106 @@
           "created_at"
         ],
         "title": "ExperimentItem",
+        "type": "object"
+      },
+      "Explanation": {
+        "additionalProperties": false,
+        "description": "What goes with one column, after a regression and a few experiments on it.",
+        "properties": {
+          "claims": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "experiments": {
+            "default": 0,
+            "title": "Experiments",
+            "type": "integer"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "explored": {
+            "title": "Explored",
+            "type": "string"
+          },
+          "gaps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "headline": {
+            "description": "Written by code from the numbers, never by the model.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "string"
+          },
+          "kept": {
+            "default": 0,
+            "title": "Kept",
+            "type": "integer"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "odd_periods": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OddPeriod"
+            },
+            "title": "Odd Periods",
+            "type": "array"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "would_disprove": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Disprove"
+          }
+        },
+        "required": [
+          "target",
+          "headline",
+          "detail",
+          "explored",
+          "held_back"
+        ],
+        "title": "Explanation",
         "type": "object"
       },
       "Finding": {
@@ -3232,6 +3516,79 @@
         ],
         "title": "InputMode",
         "type": "string"
+      },
+      "Insight": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "headline": {
+            "description": "Written by code from the numbers, never by the model.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "interest": {
+            "anyOf": [
+              {
+                "enum": [
+                  "obvious",
+                  "worth_knowing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest"
+          },
+          "investigator": {
+            "title": "Investigator",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "held_up",
+              "did_not_hold",
+              "could_not_check",
+              "explained_away"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "would_disprove": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Disprove"
+          }
+        },
+        "required": [
+          "investigator",
+          "status",
+          "headline",
+          "detail"
+        ],
+        "title": "Insight",
+        "type": "object"
       },
       "InterestAck": {
         "properties": {
@@ -4505,6 +4862,52 @@
         "title": "ObservationItem",
         "type": "object"
       },
+      "OddPeriod": {
+        "additionalProperties": false,
+        "description": "A day, or a year, that the regression got badly wrong, and what the agent says happened.",
+        "properties": {
+          "event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "miss": {
+            "title": "Miss",
+            "type": "string"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "string"
+          },
+          "sure": {
+            "default": "no_idea",
+            "enum": [
+              "know",
+              "guess",
+              "no_idea"
+            ],
+            "title": "Sure",
+            "type": "string"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "miss",
+          "seen"
+        ],
+        "title": "OddPeriod",
+        "type": "object"
+      },
       "OpenQuestionItem": {
         "properties": {
           "answer": {
@@ -5250,6 +5653,39 @@
           "same_dataset"
         ],
         "title": "ReplayResponse",
+        "type": "object"
+      },
+      "Report": {
+        "additionalProperties": false,
+        "description": "What came of looking through a table with no question asked.",
+        "properties": {
+          "explored": {
+            "title": "Explored",
+            "type": "string"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "string"
+          },
+          "ideas_tried": {
+            "default": 0,
+            "title": "Ideas Tried",
+            "type": "integer"
+          },
+          "insights": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Insight"
+            },
+            "title": "Insights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "explored",
+          "held_back"
+        ],
+        "title": "Report",
         "type": "object"
       },
       "ReviseRequest": {
@@ -6045,6 +6481,164 @@
           }
         },
         "title": "RunTransparencySummary",
+        "type": "object"
+      },
+      "SavedRun": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "finished",
+              "stopped",
+              "failed",
+              "interrupted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dataset",
+          "target",
+          "mode",
+          "status",
+          "headline",
+          "cost_usd",
+          "created_at",
+          "events"
+        ],
+        "title": "SavedRun",
+        "type": "object"
+      },
+      "SavedRunSummary": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "finished",
+              "stopped",
+              "failed",
+              "interrupted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dataset",
+          "target",
+          "mode",
+          "status",
+          "headline",
+          "cost_usd",
+          "created_at"
+        ],
+        "title": "SavedRunSummary",
+        "type": "object"
+      },
+      "SavedRuns": {
+        "properties": {
+          "live": {
+            "description": "Whether a new run can be started on this server.",
+            "title": "Live",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/SavedRunSummary"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "live",
+          "runs"
+        ],
+        "title": "SavedRuns",
         "type": "object"
       },
       "SupportedEvaluationSuiteRead": {
@@ -7692,6 +8286,50 @@
         ]
       }
     },
+    "/v1/insights/runs/{run_id}": {
+      "get": {
+        "description": "Every step of one run, as it was sent the first time.",
+        "operationId": "read_saved_run_v1_insights_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Saved Run",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/v1/insights/{dataset}/explain/{target}": {
       "post": {
         "description": "What goes with one column. Streams one JSON event per line, as each step finishes.\n\n``mode`` is who decides what is tried: one agent, freely; a team of them; code, which tries\neverything; or one agent, picking four from a short list.",
@@ -7748,6 +8386,58 @@
           }
         },
         "summary": "Explain Column",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/v1/insights/{dataset}/explain/{target}/runs": {
+      "get": {
+        "description": "The latest finished runs on one column, and whether a new one can be started.",
+        "operationId": "list_saved_runs_v1_insights__dataset__explain__target__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRuns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Saved Runs",
         "tags": [
           "insights"
         ]

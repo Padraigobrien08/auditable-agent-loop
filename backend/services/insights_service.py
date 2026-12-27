@@ -9,12 +9,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Literal
+from uuid import UUID
 
 import pandas as pd
 
 from analyst import Budget, Column, Event, Model, Table, explain, explore, explore_as_team, find_insights
 from backend.config.settings import Settings
-from backend.services import analyst_service
+from backend.services import analyst_run_service, analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
 
 #: Who decides what is tried: one agent, freely; a team of them; code, which tries everything; or one agent, from a
@@ -61,11 +62,15 @@ def start_search(slug: str, settings: Settings) -> Iterator[Event]:
     )
 
 
-def start_explaining(slug: str, target: str, mode: Mode, settings: Settings) -> Iterator[Event]:
-    """The same, for what goes with one column."""
-    table = _table(slug)
-    if target not in table.columns:
+def column_exists(slug: str, target: str) -> None:
+    if target not in _table(slug).columns:
         raise DatasetNotFound(f"{slug}/{target}")
+
+
+def start_explaining(slug: str, target: str, mode: Mode, settings: Settings) -> tuple[UUID | None, Iterator[Event]]:
+    """The same, for what goes with one column. Also gives the id it is saved under, if it could be saved."""
+    column_exists(slug, target)
+    table = _table(slug)
 
     def run(model: Model, limit: float) -> Iterator[Event]:
         budget = Budget(max_cost_usd=limit)
@@ -73,4 +78,6 @@ def start_explaining(slug: str, target: str, mode: Mode, settings: Settings) -> 
             return explore_as_team(table, target, budget, model)
         return explore(table, target, budget, model) if mode == "free" else explain(table, target, budget, model, mode)
 
-    return analyst_service.run_live(f"explain {target}", settings, run)
+    events = analyst_service.run_live(f"explain {target}", settings, run)
+    run_id = analyst_run_service.begin(slug, target, mode)
+    return run_id, analyst_run_service.saved(run_id, events) if run_id else events

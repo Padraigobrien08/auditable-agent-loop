@@ -68,7 +68,23 @@ bar and the retest, which a framework would not provide.
 **When this is wrong:** if the questions depend heavily on each other, or one agent does as well for less.
 
 **Known limits:** a thread that hangs cannot be ended, only left behind. If a visitor leaves, up to one call an agent
-may finish and go uncounted. A run lives in one server process, and a restart loses it.
+may finish and go uncounted. A run lives in one server process, and a restart ends it
+(what it had done is saved, see below).
+
+## Saved runs
+
+Each step is saved before the visitor sees it, as a row of its own (`analyst_run_events`, append only). So a restart
+keeps every step up to that point, and a run reads back exactly as it was sent. `/explain?run=<id>` opens one, and can play
+it again without a model. This also works with live runs switched off.
+
+- **Saving never breaks a run.** If the database fails, the run goes on unsaved. After one lost step nothing more is
+  saved, so a saved run never has a hole in it.
+- **Not chosen: carrying on after a restart.** That needs a separate worker and every agent's conversation saved. A run
+  takes half a minute and costs $0.07, so starting again is cheaper. It would be wrong for runs of many minutes.
+- **Not chosen: saving once, at the end.** One write instead of about 40, but a crash would lose everything.
+- **Known limits.** A run that was cut off is only called that after 15 quiet minutes. Finished runs on the page are the
+  latest five. Nothing is ever deleted. Anyone with a run's address can open it: it holds public data and nothing a
+  visitor typed.
 
 ## How the fixed versions work
 

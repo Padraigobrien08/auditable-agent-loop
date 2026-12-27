@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ColumnExplainer } from "@/components/explain/column-explainer";
+import { ColumnExplainer, SavedRunView } from "@/components/explain/column-explainer";
+import { getSavedRun, listSavedRuns } from "@/lib/api/saved-runs";
+import { savedOn } from "@/lib/saved-on";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +31,15 @@ const EXAMPLES = {
 
 type Example = keyof typeof EXAMPLES;
 
-export default async function ExplainPage({ searchParams }: Readonly<{ searchParams: Promise<{ data?: string | string[] }> }>) {
-  const { data } = await searchParams;
-  const chosen: Example = data === "climate" ? "climate" : "bikes";
+export default async function ExplainPage({ searchParams }: Readonly<{ searchParams: Promise<{ data?: string | string[]; run?: string | string[] }> }>) {
+  const { data, run: runId } = await searchParams;
+  const opened = typeof runId === "string" ? await getSavedRun(runId) : null;
+  const run = opened !== null && typeof opened === "object" ? opened : null;
+  const chosen: Example = (run?.dataset ?? data) === "climate" ? "climate" : "bikes";
   const example = EXAMPLES[chosen];
+  const saved = await listSavedRuns(chosen, example.target);
+  const others = (saved?.runs ?? []).filter((r) => r.id !== run?.id);
+  const home = chosen === "bikes" ? "/explain" : `/explain?data=${chosen}`;
   return (
     <div className="mx-auto max-w-5xl py-4 text-[15px] leading-relaxed sm:py-8">
       <nav aria-label="Examples" className="mb-6 flex gap-5">
@@ -60,7 +67,44 @@ export default async function ExplainPage({ searchParams }: Readonly<{ searchPar
           </>
         ) : null}
       </p>
-      <ColumnExplainer key={chosen} dataset={chosen} target={example.target} />
+      {typeof opened === "string" ? (
+        <p role="alert" className="mb-6 text-[var(--status-danger-ink)]">
+          {opened === "missing" ? "There is no saved run at this address." : "Saved runs can’t be read right now. Try again in a moment."}
+        </p>
+      ) : null}
+      {run ? (
+        <SavedRunView key={run.id} run={run} />
+      ) : saved?.live === false ? (
+        <p className="max-w-[65ch] text-[var(--muted)]">
+          New runs are switched off on this server.{others.length ? " You can open a saved one below." : ""}
+        </p>
+      ) : (
+        <ColumnExplainer key={chosen} dataset={chosen} target={example.target} />
+      )}
+      {run || others.length ? (
+        <section aria-label="Saved runs" className="mt-12">
+          {others.length ? (
+            <>
+              <h2 className="text-lg font-semibold">{run ? "Other saved runs" : "Saved runs"}</h2>
+              <ul className="mt-2 max-w-[65ch] divide-y divide-[var(--border)]">
+                {others.map((other) => (
+                  <li key={other.id} className="py-3">
+                    <Link href={`/explain?run=${other.id}`} className="underline underline-offset-4">
+                      {other.headline ?? "A run with no answer"}
+                    </Link>
+                    <p className="text-[13px] text-[var(--muted)]">{savedOn(other.created_at)}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {run && saved?.live ? (
+            <Link href={home} className="mt-4 inline-block underline underline-offset-4">
+              Start a new run
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

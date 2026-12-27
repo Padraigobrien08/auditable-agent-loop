@@ -8,8 +8,11 @@ import {
   type InvestigationEvent,
   type Lane,
   type OddPeriod,
+  type SavedRun,
 } from "@/lib/investigation-events";
+import { savedOn } from "@/lib/saved-on";
 import { useLiveRun } from "@/lib/use-live-run";
+import { useReplay } from "@/lib/use-replay";
 
 const GROUPS: { status: Claim["status"]; title: string }[] = [
   { status: "held_up", title: "Held up on a later period the agent never saw" },
@@ -224,35 +227,22 @@ function Answer({ answer }: Readonly<{ answer: Explanation }>) {
   );
 }
 
-export function ColumnExplainer({ dataset, target }: Readonly<{ dataset: string; target: string }>) {
-  const url = `/api/insights/${encodeURIComponent(dataset)}/explain/${encodeURIComponent(target)}`;
-  const { events, status, problem, start, stop } = useLiveRun(url, "explanation");
-  const running = status === "running";
+const BUTTON =
+  "rounded-control bg-[var(--chat-primary)] px-5 py-2.5 font-medium text-[var(--chat-primary-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
+
+/** The answer, once there is one, and every step that led to it. */
+function Run({ events, running }: Readonly<{ events: InvestigationEvent[]; running: boolean }>) {
   const items = groupByTeam(events);
   // Once the team starts, what came before it is folded away.
   const teamAt = Math.max(0, items.findIndex(Array.isArray) - 1);
   const groundwork = items.slice(0, teamAt) as InvestigationEvent[];
   const answer = events.find((e) => e.kind === "explanation")?.explanation ?? null;
-
   return (
-    <div>
-      <button
-        type="button"
-        onClick={running ? stop : start}
-        className="rounded-control bg-[var(--chat-primary)] px-5 py-2.5 font-medium text-[var(--chat-primary-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-      >
-        {running ? "Stop" : status === "idle" ? "Find out" : "Run again"}
-      </button>
-      {problem ? (
-        <p role="alert" className="mt-6 text-[var(--status-danger-ink)]">
-          {problem}
-        </p>
-      ) : null}
-      {status === "stopped" ? <p className="mt-6 text-[var(--muted)]">You stopped it before it finished.</p> : null}
+    <>
       {answer ? <Answer answer={answer} /> : null}
       {items.length || running ? (
         <section aria-label="Experiments" className="mt-10">
-          <h2 className="text-lg font-semibold">{answer ? "How it got there" : "Working on it"}</h2>
+          <h2 className="text-lg font-semibold">{answer || !running ? "How it got there" : "Working on it"}</h2>
           <ol aria-live="polite" className="mt-2 divide-y divide-[var(--border)]">
             {groundwork.length ? (
               <li className="py-4">
@@ -276,6 +266,57 @@ export function ColumnExplainer({ dataset, target }: Readonly<{ dataset: string;
           </ol>
         </section>
       ) : null}
+    </>
+  );
+}
+
+export function ColumnExplainer({ dataset, target }: Readonly<{ dataset: string; target: string }>) {
+  const url = `/api/insights/${encodeURIComponent(dataset)}/explain/${encodeURIComponent(target)}`;
+  // With the run's id in the address, reloading the page opens what was saved of it.
+  const { events, status, problem, start, stop } = useLiveRun(url, "explanation", (id) =>
+    window.history.replaceState(null, "", `/explain?run=${encodeURIComponent(id)}`),
+  );
+  const running = status === "running";
+
+  return (
+    <div>
+      <button type="button" onClick={running ? stop : start} className={BUTTON}>
+        {running ? "Stop" : status === "idle" ? "Find out" : "Run again"}
+      </button>
+      {problem ? (
+        <p role="alert" className="mt-6 text-[var(--status-danger-ink)]">
+          {problem}
+        </p>
+      ) : null}
+      {status === "stopped" ? <p className="mt-6 text-[var(--muted)]">You stopped it before it finished.</p> : null}
+      <Run events={events} running={running} />
+    </div>
+  );
+}
+
+const UNFINISHED: Record<Exclude<SavedRun["status"], "finished">, string> = {
+  running: "This run may still be going. Reload the page to see more of it.",
+  stopped: "This run was stopped before it finished. These are the steps it took.",
+  failed: "This run broke off before it finished. These are the steps it took.",
+  interrupted: "This run was cut off, most likely by a server restart. These are the steps it took.",
+};
+
+/** A run from the database. Nothing here calls a model. */
+export function SavedRunView({ run }: Readonly<{ run: SavedRun }>) {
+  const { items, playing, play, skip } = useReplay(run.events);
+  return (
+    <div>
+      <p className="mb-4 max-w-[65ch] text-[var(--muted)]">
+        {run.status === "finished"
+          ? `A saved run from ${savedOn(run.created_at)}. It cost $${run.cost_usd.toFixed(2)}.`
+          : UNFINISHED[run.status]}
+      </p>
+      {run.events.length ? (
+        <button type="button" onClick={playing ? skip : play} className={BUTTON}>
+          {playing ? "Skip to the end" : "Watch it again"}
+        </button>
+      ) : null}
+      <Run events={items} running={playing} />
     </div>
   );
 }

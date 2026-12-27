@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { ColumnExplainer } from "./column-explainer";
+import { ColumnExplainer, SavedRunView } from "./column-explainer";
 
 const base = { investigator: "a1", round: 1, why: null, arguments: {}, summary: null, result: {}, ok: true, finding: null, cost_usd: 0 };
 const JUDGED = { ...base, seq: 1, kind: "step", by: "agent", tool: "leave_out", summary: "Leaves out queues.", result: { directions: { heat: "cause", queues: "result" }, reasons: { queues: "People queue to buy." } } };
@@ -88,6 +88,45 @@ it("marks everything the agent only thinks as unchecked", async () => {
   expect(text).toMatch(/1976.*In rain\..*says it remembers this, not checked: A drought\./);
   expect(text).toMatch(/1981.*guess, not checked: A strike\./);
   expect(text).toMatch(/1990.*had no idea what happened\./);
+});
+
+const SAVED = { id: "r1", dataset: "climate", target: "temperature", mode: "team", headline: "Heat.", cost_usd: 0.0698, created_at: "2026-12-27T23:30:00" };
+
+it("opens a saved run in full, and plays it again step by step without a new run", () => {
+  vi.useFakeTimers();
+  const fetched = vi.fn();
+  vi.stubGlobal("fetch", fetched);
+  render(<SavedRunView run={{ ...SAVED, status: "finished", events: [JUDGED, REGRESSION, ANSWER] as never }} />);
+  expect(screen.getByText("A saved run from 27 December 2026. It cost $0.07.")).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Answer" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Watch it again" }));
+  expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
+  act(() => void vi.advanceTimersByTime(450));
+  expect(screen.getByText(/Queues: a result of it/)).toBeTruthy();
+  expect(screen.queryByText("Started with a simple regression")).toBeNull();
+  for (let n = 0; n < 2; n++) act(() => void vi.advanceTimersByTime(450));
+  expect(screen.getByRole("region", { name: "Answer" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Watch it again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip to the end" }));
+  expect(screen.getByRole("region", { name: "Answer" })).toBeTruthy();
+  expect(fetched).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+it("says that a saved run was cut off, and shows what it did", () => {
+  render(<SavedRunView run={{ ...SAVED, headline: null, status: "interrupted", events: [JUDGED] as never }} />);
+  expect(screen.getByText(/was cut off, most likely by a server restart/)).toBeTruthy();
+  expect(screen.getByText(/Queues: a result of it/)).toBeTruthy();
+});
+
+it("puts a new run’s id in the address, so a reload opens what was saved", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(ANSWER) + "\n", { headers: { "X-Run-Id": "abc" } })));
+  render(<ColumnExplainer dataset="climate" target="temperature" />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Find out" }));
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(window.location.search).toBe("?run=abc");
 });
 
 it("says when it cannot start", async () => {
