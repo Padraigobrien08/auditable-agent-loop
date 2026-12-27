@@ -47,13 +47,35 @@ export type Insight = {
 
 export type Report = { insights: Insight[]; ideas_tried: number; explored: string; held_back: string };
 
+export type Claim = {
+  /** `no_clear_sign`: it did not clearly help even on the earlier months, so it was not tested again. */
+  status: "held_up" | "did_not_hold" | "could_not_check" | "no_clear_sign";
+  about: "column" | "change";
+  headline: string;
+  detail: string;
+};
+
+export type Explanation = {
+  target: string;
+  headline: string;
+  detail: string;
+  claims: Claim[];
+  left_out: string[];
+  experiments: number;
+  kept: number;
+  explored: string;
+  held_back: string;
+  explanation: string | null;
+  would_disprove: string | null;
+};
+
 export type InvestigationEvent = {
   investigator: string;
   seq: number;
   round: number;
   /** Code runs the standard checks; the agent picks the rest. Missing in older recordings. */
   by?: "agent" | "code";
-  kind: "started" | "step" | "finding" | "report" | "failed";
+  kind: "started" | "step" | "finding" | "report" | "explanation" | "failed";
   tool: string | null;
   why: string | null;
   arguments: Record<string, unknown>;
@@ -62,6 +84,7 @@ export type InvestigationEvent = {
   ok: boolean;
   finding: Finding | null;
   report?: Report | null;
+  explanation?: Explanation | null;
   cost_usd: number;
 };
 

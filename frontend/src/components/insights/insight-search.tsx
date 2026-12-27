@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-import { columnLabel, readEvents, type Insight, type InvestigationEvent, type Report } from "@/lib/investigation-events";
-
-type Status = "idle" | "running" | "done" | "stopped" | "failed";
+import { columnLabel, type Insight, type InvestigationEvent, type Report } from "@/lib/investigation-events";
+import { useLiveRun } from "@/lib/use-live-run";
 
 const GROUPS: { status: Insight["status"]; title: string }[] = [
   { status: "held_up", title: "Held up on years the agents never saw" },
@@ -116,41 +113,7 @@ function Results({ report, stepsOf }: Readonly<{ report: Report; stepsOf: (who: 
 }
 
 export function InsightSearch({ dataset }: Readonly<{ dataset: string }>) {
-  const [events, setEvents] = useState<InvestigationEvent[]>([]);
-  const [status, setStatus] = useState<Status>("idle");
-  const [problem, setProblem] = useState<string | null>(null);
-  const controller = useRef<AbortController | null>(null);
-
-  useEffect(() => () => controller.current?.abort(), []);
-
-  async function start() {
-    const current = new AbortController();
-    controller.current = current;
-    setEvents([]);
-    setProblem(null);
-    setStatus("running");
-    const fail = (message: string) => {
-      setProblem(message);
-      setStatus("failed");
-    };
-    try {
-      const res = await fetch(`/api/insights/${encodeURIComponent(dataset)}`, { method: "POST", signal: current.signal });
-      if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
-        return fail(body?.detail ?? "The search could not start.");
-      }
-      let last: InvestigationEvent | undefined;
-      for await (const event of readEvents(res.body)) {
-        last = event;
-        setEvents((all) => [...all, event]);
-      }
-      if (last?.kind === "report") setStatus("done");
-      else fail("The search broke off before it finished.");
-    } catch {
-      if (current.signal.aborted) setStatus("stopped");
-      else fail("The connection dropped before the search finished.");
-    }
-  }
+  const { events, status, problem, start, stop } = useLiveRun(`/api/insights/${encodeURIComponent(dataset)}`, "report");
 
   const running = status === "running";
   const scan = events.find((e) => e.tool === "scan");
@@ -162,7 +125,7 @@ export function InsightSearch({ dataset }: Readonly<{ dataset: string }>) {
     <div>
       <button
         type="button"
-        onClick={running ? () => controller.current?.abort() : start}
+        onClick={running ? stop : start}
         className="rounded-control bg-[var(--chat-primary)] px-5 py-2.5 font-medium text-[var(--chat-primary-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       >
         {running ? "Stop" : status === "idle" ? "Look for patterns" : "Look again"}

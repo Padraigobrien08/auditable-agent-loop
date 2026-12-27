@@ -8,10 +8,11 @@ agent can later run several at once. See ``docs/decisions/2026-12-25-agent-core.
 from .checks import answer_with
 from .data import Dataset
 from .events import Event, Finding, Report
+from .explain import explain
 from .insights import Column, Table, find_insights
 from .investigator import Budget, Model, ModelTurn, ToolCall, investigate
 
 __all__ = [
     "Budget", "Column", "Dataset", "Event", "Finding", "Model", "ModelTurn", "Report", "Table", "ToolCall",
-    "answer_with", "find_insights", "investigate",
+    "answer_with", "explain", "find_insights", "investigate",
 ]

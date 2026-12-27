@@ -14,16 +14,16 @@ import calendar
 import itertools
 import queue
 import threading
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 import pandas as pd
 
+from .conversation import Conversation, text, tool
 from .events import Event, Insight, Report
-from .investigator import Budget, Model, ModelTurn, ModelUnavailable, _assistant_message, _checked, _json, _parse
-from .numbers import numbers_in
+from .investigator import Budget, Model, ModelUnavailable
 from .patterns import IdeaError, Test, link, order, season, swing, trend
 from .workbench import ToolError
 
@@ -34,7 +34,6 @@ _HELD_BACK_SHARE = 1 / 3
 _LONGEST_DELAY = 12
 #: Chance of a false alarm allowed, first across each kind of test and then across the final claims.
 _ALLOWED = 0.05
-_TRIES = 3
 
 _PROMPT = """\
 You are investigating one pattern that code found in a table of monthly data. Code does all the \
@@ -118,7 +117,6 @@ class _Case:
     #: A passing test the agent called for that the scan had not kept.
     extra: tuple[Idea, Test] | None = None
     tried: int = 0
-    spent: float = 0.0
 
 
 def scan(frame: pd.DataFrame) -> tuple[int, list[tuple[Idea, Test]]]:
@@ -242,37 +240,31 @@ class _Search:
         return event.model_copy(update={"seq": self._seq, "cost_usd": round(sum(self._spent.values()), 6)})
 
 
-class _Agent:
+class _Agent(Conversation):
     """Investigates one pattern. Fills in its case, and yields each step."""
 
     def __init__(self, table: Table, case: _Case, limit: float, model: Model) -> None:
-        self._table, self._case, self._limit, self._model = table, case, limit, model
-        self._words = _Words(table)
-        self._round = 0
-        about = {
+        self._table, self._case, self._words = table, case, _Words(table)
+        super().__init__(case.name, _PROMPT, {
             "months": _span(table.explored),
             "columns": {name: {"about": c.about, "unit": c.unit} for name, c in table.columns.items()},
             "pattern": self._words.headline(case.idea, case.before),
             "size": self._words.size(case.idea, case.before),
             "columns_in_it": [c for c in (case.idea.column, case.idea.second) if c],
-        }
-        self._seen = numbers_in(about)
-        self._messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _PROMPT}, {"role": "user", "content": _json(about)},
-        ]
+        }, limit, model)
 
     def run(self) -> Iterator[Event]:
         try:
             if self._case.idea.kind == "link":
                 yield from self._suspects()
             if self._case.explained_by:
-                yield from self._required(_conclude_tool(), self._conclude)
+                yield from self.require(_conclude_tool(), self._conclude)
                 return
-            yield from self._required(_prediction_tools(list(self._table.columns)), self._predict)
-            yield from self._required(_conclude_tool(), self._conclude)
+            yield from self.require(_prediction_tools(list(self._table.columns)), self._predict)
+            yield from self.require(_conclude_tool(), self._conclude)
         except ModelUnavailable:
             # The pattern itself does not depend on the model, so it is still reported.
-            yield self._step("conclude", ok=False, summary="The model could not be reached, so this has no explanation.")
+            yield self.step("conclude", ok=False, summary="The model could not be reached, so this has no explanation.")
 
     def _suspects(self) -> Iterator[Event]:
         idea = self._case.idea
@@ -295,7 +287,7 @@ class _Agent:
                         raise ToolError(f"For {column} and {member}, answer with one of: {'; '.join(choices)}.")
                     said.append(choices.index(choice))
                 judged[column] = _suspicion(said)
-                reasons[column] = _checked(answer.get("reason"), self._seen)
+                reasons[column] = self.checked(answer.get("reason"))
             blamed = [self._words.label(c) for c, v in judged.items() if v == "common_cause"]
             return (
                 f"Suspects {' and '.join(blamed)}." if blamed else "Suspects nothing else in the table.",
@@ -305,7 +297,7 @@ class _Agent:
                 },
             )
 
-        yield from self._required(_suspects_tool(others, pair), judge)
+        yield from self.require(_suspects_tool(others, pair), judge)
         causes = tuple(sorted(c for c, v in judged.items() if v == "common_cause"))
         if not causes:
             return
@@ -314,7 +306,7 @@ class _Agent:
         try:
             test = allowed.test(self._table.explored)
         except IdeaError as exc:
-            yield self._step("allow_for", by="code", ok=False, summary=str(exc))
+            yield self.step("allow_for", by="code", ok=False, summary=str(exc))
             return
         if test.outcome == "yes" and (test.size > 0) == (self._case.before.size > 0):
             self._case.idea, self._case.before = allowed, test
@@ -322,8 +314,8 @@ class _Agent:
         else:
             self._case.explained_by = causes
             summary = "It goes away."
-        self._tell({"after_allowing_for": list(causes), "result": summary})
-        yield self._step(
+        self.tell({"after_allowing_for": list(causes), "result": summary})
+        yield self.step(
             "allow_for", by="code", why=f"Allow for {self._words.names(causes)}, and see if the pattern is still there.",
             summary=summary, result={"outcome": test.outcome},
         )
@@ -356,55 +348,9 @@ class _Agent:
         if interest not in ("obvious", "worth_knowing"):
             raise ToolError("interest must be obvious or worth_knowing.")
         self._case.interest = interest
-        self._case.explanation = _checked(arguments.get("explanation"), self._seen)
-        self._case.would_disprove = _checked(arguments.get("would_disprove"), self._seen)
+        self._case.explanation = self.checked(arguments.get("explanation"))
+        self._case.would_disprove = self.checked(arguments.get("would_disprove"))
         return "Obvious." if interest == "obvious" else "Worth knowing.", {}
-
-    # --- plumbing -----------------------------------------------------------------
-
-    def _required(self, tools: list[dict[str, Any]], use: Any) -> Generator[Event, None, None]:
-        """Ask until one answer is usable. Any further calls in the same turn are refused."""
-        names = {t["function"]["name"] for t in tools}
-        for _ in range(_TRIES):
-            if self._case.spent >= self._limit:
-                return
-            turn: ModelTurn = self._model(self._messages, tools)
-            self._case.spent += turn.cost_usd
-            self._round += 1
-            self._messages.append(_assistant_message(turn))
-            if not turn.tool_calls:
-                self._messages.append({"role": "user", "content": "Answer by calling the tool."})
-            done = False
-            for call in turn.tool_calls:
-                why, arguments, summary, result, error = None, {}, None, {}, None
-                try:
-                    if done or call.name not in names:
-                        raise ToolError("Give one answer, with the tool you were given.")
-                    arguments = _parse(call.arguments)
-                    why = _checked(arguments.pop("why", None), self._seen)
-                    summary, result = use(call.name, arguments)
-                    done = True
-                except (ToolError, IdeaError) as exc:
-                    error = str(exc)
-                reply = {"error": error} if error else {"result": summary}
-                self._seen |= numbers_in(reply)
-                self._messages.append({"role": "tool", "tool_call_id": call.id, "content": _json(reply)})
-                yield self._step(
-                    call.name, why=why, arguments={} if error else arguments, ok=error is None,
-                    summary=error or summary, result=result,
-                )
-            if done:
-                return
-
-    def _tell(self, content: dict[str, Any]) -> None:
-        self._seen |= numbers_in(content)
-        self._messages.append({"role": "user", "content": _json(content)})
-
-    def _step(self, tool: str, **fields: Any) -> Event:
-        return Event(
-            investigator=self._case.name, seq=0, round=self._round, kind="step", tool=tool,
-            cost_usd=round(self._case.spent, 6), **fields,
-        )
 
 
 # --- the later months ---------------------------------------------------------------
@@ -527,17 +473,6 @@ def _span(frame: pd.DataFrame) -> str:
 # --- what the agents are asked ----------------------------------------------------------
 
 
-def _tool(name: str, description: str, properties: dict[str, Any], optional: tuple[str, ...] = ()) -> dict[str, Any]:
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "additionalProperties": False,
-        "required": [p for p in properties if p not in optional],
-    }}}
-
-
-def _text(description: str) -> dict[str, Any]:
-    return {"type": "string", "description": description}
-
-
 def _directions(column: str, member: str) -> tuple[str, str, str, str]:
     return f"{column} causes {member}", f"{member} causes {column}", "neither", "cannot_tell"
 
@@ -560,14 +495,14 @@ def _suspicion(said: list[int]) -> Suspicion:
 
 
 def _suspects_tool(others: list[str], pair: list[str]) -> list[dict[str, Any]]:
-    return [_tool(
+    return [tool(
         "suspects",
         "Is another column really behind this pattern? For each one, say which way cause runs between it and each "
         "column in the pattern, directly or through something else. If the two only share a cause, that is neither. "
         "Do not guess.",
         {column: {
             "type": "object", "additionalProperties": False, "required": ["reason", *pair],
-            "properties": {"reason": _text("Why, from what you know.")} | {
+            "properties": {"reason": text("Why, from what you know.")} | {
                 member: {"type": "string", "enum": list(_directions(column, member))} for member in pair
             },
         } for column in others},
@@ -576,9 +511,9 @@ def _suspects_tool(others: list[str], pair: list[str]) -> list[dict[str, Any]]:
 
 def _prediction_tools(columns: list[str]) -> list[dict[str, Any]]:
     column = {"type": "string", "enum": columns}
-    why = _text("What you think explains the pattern, and what else must then be true in this table, besides the pattern itself.")
+    why = text("What you think explains the pattern, and what else must then be true in this table, besides the pattern itself.")
     return [
-        _tool(
+        tool(
             "test_link",
             "If your explanation is right, what else should this table show? Test that the second column moves with what "
             "the first did some months earlier. The time of year and any smooth trend are taken out of both.",
@@ -589,21 +524,21 @@ def _prediction_tools(columns: list[str]) -> list[dict[str, Any]]:
             },
             ("allowing_for",),
         ),
-        _tool(
+        tool(
             "test_season", "If your explanation is right, should a column be highest around a certain month?",
             {"why": why, "column": column, "highest_month": {"type": "integer", "minimum": 1, "maximum": 12}},
         ),
-        _tool("test_trend", "If your explanation is right, should a column rise or fall?", {"why": why, "column": column}),
-        _tool("no_test", "Nothing in this table could test your explanation.", {"why": why}),
+        tool("test_trend", "If your explanation is right, should a column rise or fall?", {"why": why, "column": column}),
+        tool("no_test", "Nothing in this table could test your explanation.", {"why": why}),
     ]
 
 
 def _conclude_tool() -> list[dict[str, Any]]:
-    return [_tool(
+    return [tool(
         "conclude", "Say what you make of the pattern now.",
         {
-            "explanation": _text("What probably explains it. If a test went against you, say so."),
-            "would_disprove": _text("What we would see, in any data, if that explanation were wrong."),
+            "explanation": text("What probably explains it. If a test went against you, say so."),
+            "would_disprove": text("What we would see, in any data, if that explanation were wrong."),
             "interest": {
                 "type": "string", "enum": ["obvious", "worth_knowing"],
                 "description": "obvious if most people would already expect it.",

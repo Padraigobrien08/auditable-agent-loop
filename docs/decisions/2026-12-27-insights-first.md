@@ -1,6 +1,7 @@
 # Direction: insights first, what-ifs second
 
-**Status:** approved 2026-12-27. Changes the order in
+**Status:** approved 2026-12-27. Insights still come first, but how they are found is replaced by
+[`2026-12-27-one-target.md`](./2026-12-27-one-target.md). Changes the order in
 [`2026-12-25-agent-core.md`](./2026-12-25-agent-core.md); the rest of it stands.
 
 ## Why

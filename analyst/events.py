@@ -79,6 +79,34 @@ class Report(_Record):
     held_back: str
 
 
+class Claim(_Record):
+    """One thing the final regression says, and whether it still held on later months."""
+
+    #: ``no_clear_sign``: it did not clearly help even on the earlier months, so it was not tested again.
+    status: Literal["held_up", "did_not_hold", "could_not_check", "no_clear_sign"]
+    about: Literal["column", "change"]
+    headline: str = Field(description="Written by code from the numbers, never by the model.")
+    detail: str
+
+
+class Explanation(_Record):
+    """What goes with one column, after a regression and a few experiments on it."""
+
+    target: str
+    headline: str = Field(description="Written by code from the numbers, never by the model.")
+    detail: str
+    claims: list[Claim] = []
+    #: Columns the agent judged to be results of the target, which the regression therefore leaves out.
+    left_out: list[str] = []
+    experiments: int = 0
+    kept: int = 0
+    explored: str
+    held_back: str
+    #: The model's words, which code cannot check. Null when it gave none.
+    explanation: str | None = None
+    would_disprove: str | None = None
+
+
 class Event(_Record):
     investigator: str
     seq: int
@@ -86,7 +114,7 @@ class Event(_Record):
     round: int
     #: Whether the model chose this step, or it is one of the checks code always runs.
     by: Literal["agent", "code"] = "agent"
-    kind: Literal["started", "step", "finding", "report", "failed"]
+    kind: Literal["started", "step", "finding", "report", "explanation", "failed"]
     tool: str | None = None
     #: The model's reason for this step, or null if it was withheld for an unsupported number.
     why: str | None = None
@@ -97,4 +125,5 @@ class Event(_Record):
     ok: bool = True
     finding: Finding | None = None
     report: Report | None = None
+    explanation: Explanation | None = None
     cost_usd: float = Field(default=0.0, description="Total spent so far by this investigator.")

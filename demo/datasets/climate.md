@@ -27,4 +27,4 @@ An insight counts as confirmed by science only if it is on this list. Written 20
 
 These checks were made with `analyst/patterns.py` while building it, on both halves of the data. So the
 later years are unseen by the agents, but not by whoever built the tool. The agents are not told about this
-list.
+list. The regression in `analyst/explain.py` was also built with both halves in view.

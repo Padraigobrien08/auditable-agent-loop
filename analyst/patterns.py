@@ -67,7 +67,7 @@ def _correlation(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a[both], b[both])[0, 1])
 
 
-def _independent_months(x: np.ndarray, y: np.ndarray) -> float:
+def _independentmonths(x: np.ndarray, y: np.ndarray) -> float:
     """Fewer than the rows when both columns stay high, or low, for months at a time."""
     both = ~np.isnan(x) & ~np.isnan(y)
     n, longest = int(both.sum()), len(x) // 4
@@ -82,17 +82,23 @@ def _independent_months(x: np.ndarray, y: np.ndarray) -> float:
 
 def swing(table: pd.DataFrame, column: str) -> float:
     """How much a column typically moves once the season and any smooth trend are taken out."""
-    return float(np.nanstd(_leftover(table[column].to_numpy(float), _smooth_terms(_months(table)))))
+    return float(np.nanstd(_leftover(table[column].to_numpy(float), _smooth_terms(months(table)))))
+
+
+def just_a_trend(table: pd.DataFrame, column: str) -> bool:
+    """Whether a smooth line over time describes the column so well that the two can't be told apart."""
+    y = table[column].to_numpy(float)
+    return bool(1 - np.nanvar(_leftover(y, _smooth_terms(months(table)))) / np.nanvar(y) > _JUST_A_TREND)
 
 
 def link(table: pd.DataFrame, first: str, second: str, delay: int, allowing_for: tuple[str, ...] = ()) -> Test:
     """Does ``second`` move with what ``first`` did ``delay`` months earlier, beyond season and trend?"""
-    terms = _smooth_terms(_months(table))
+    terms = _smooth_terms(months(table))
     for column in (first, second):
         y = table[column].to_numpy(float)
         if not np.nanvar(y) > 0:
             raise IdeaError(f"{column} never changes.")
-        if 1 - np.nanvar(_leftover(y, terms)) / np.nanvar(y) > _JUST_A_TREND:
+        if just_a_trend(table, column):
             return Test("cannot_tell", 1.0, 0.0, f"{column} is so close to a smooth trend that anything else "
                         "with a trend would seem to follow it")
     # A cause of both may reach each of them at a different time, so its recent past counts too.
@@ -103,7 +109,7 @@ def link(table: pd.DataFrame, first: str, second: str, delay: int, allowing_for:
     if min((~np.isnan(x)).sum(), (~np.isnan(y)).sum()) < _FEWEST_MONTHS:
         raise IdeaError("Too few months have a value for every column.")
     seen = _correlation(x, y)
-    freedom = max(1.0, _independent_months(x, y) - 2)
+    freedom = max(1.0, _independentmonths(x, y) - 2)
     p = _two_sided(seen * math.sqrt(freedom / (1 - seen**2)), round(freedom))
     return Test("yes" if p < 0.05 else "no", p, seen * float(np.nanstd(y)))
 
@@ -115,7 +121,7 @@ def order(table: pd.DataFrame, first: str, second: str) -> Test:
     says nothing about order. This compares how well each one matches the other's recent past.
     ``size`` is negative when ``second`` comes first.
     """
-    terms = _smooth_terms(_months(table))
+    terms = _smooth_terms(months(table))
     x, y = (_leftover(table[c].to_numpy(float), terms) for c in (first, second))
     x, y = x / np.nanstd(x), y / np.nanstd(y)
 
@@ -124,14 +130,21 @@ def order(table: pd.DataFrame, first: str, second: str) -> Test:
 
     forward, backward = y * recent(x), x * recent(y)
     lead = forward - backward
-    lead = lead[~np.isnan(lead)] * np.sign(np.nanmean(forward + backward))
-    middle = lead - lead.mean()
-    # Newey and West's error for an average of months that are alike.
-    spread = float(middle @ middle) / len(lead)
+    size, p = average(lead[~np.isnan(lead)] * np.sign(np.nanmean(forward + backward)))
+    return Test("yes" if p < 0.05 and size > 0 else "no", p, size)
+
+
+def average(values: np.ndarray) -> tuple[float, float]:
+    """The average of months that are alike, and the chance of one this far from zero by luck.
+
+    Uses Newey and West's error, which counts a run of similar months as less than that many.
+    """
+    middle = values - values.mean()
+    spread = float(middle @ middle) / len(values)
     for k in range(1, _ALIKE_FOR):
-        spread += 2 * (1 - k / _ALIKE_FOR) * float(middle[k:] @ middle[:-k]) / len(lead)
-    p = _two_sided(float(lead.mean()) / math.sqrt(max(spread, 1e-12) / len(lead)), len(lead) - 1)
-    return Test("yes" if p < 0.05 and lead.mean() > 0 else "no", p, float(lead.mean()))
+        spread += 2 * (1 - k / _ALIKE_FOR) * float(middle[k:] @ middle[:-k]) / len(values)
+    error = math.sqrt(max(spread, 1e-12) / len(values))
+    return float(values.mean()), _two_sided(float(values.mean()) / error, len(values) - 1)
 
 
 def season(table: pd.DataFrame, column: str, peak: int) -> Test:
@@ -139,7 +152,7 @@ def season(table: pd.DataFrame, column: str, peak: int) -> Test:
     values = table[column]
     # Against the year around it, so a trend does not make December look high.
     around = values.rolling(13, center=True, min_periods=11).mean()
-    gap = pd.DataFrame({"gap": (values - around).to_numpy(), "month": _months(table).month, "year": _months(table).year}).dropna()
+    gap = pd.DataFrame({"gap": (values - around).to_numpy(), "month": months(table).month, "year": months(table).year}).dropna()
     near = gap["month"].isin([(peak - 2) % 12 + 1, peak, peak % 12 + 1])
     by_year = pd.DataFrame({
         "high": gap[near].groupby("year")["gap"].mean(), "rest": gap[~near].groupby("year")["gap"].mean(),
@@ -152,7 +165,7 @@ def season(table: pd.DataFrame, column: str, peak: int) -> Test:
 
 def trend(table: pd.DataFrame, column: str) -> Test:
     """Is the column rising or falling? ``size`` is signed."""
-    yearly = table[column].groupby(_months(table).year).mean().dropna()
+    yearly = table[column].groupby(months(table).year).mean().dropna()
     n = len(yearly)
     t = yearly.index.to_numpy(float) - float(np.mean(yearly.index))
     y = yearly.to_numpy() - yearly.mean()
@@ -178,5 +191,5 @@ def _two_sided(t: float, freedom: int) -> float:
     return high
 
 
-def _months(table: pd.DataFrame) -> pd.PeriodIndex:
+def months(table: pd.DataFrame) -> pd.PeriodIndex:
     return pd.PeriodIndex(table.index, freq="M")

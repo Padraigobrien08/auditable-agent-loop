@@ -1,0 +1,202 @@
+"""
+Explains one column from the others with a regression, changed one step at a time.
+
+A change is judged by whether it predicts years left out of the fit better than before (Diebold and
+Mariano's test). A month that is warmer than expected is usually followed by another, so whole blocks of
+years are left out, and both the fit and the test use only what is new in each month's miss (Cochrane
+and Orcutt's method).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Literal
+
+import numpy as np
+import pandas as pd
+
+from .patterns import IdeaError, average, months
+
+LONGEST_DELAY = 12
+TIME_OF_YEAR = "time_of_year"
+_BLOCKS = 10
+#: The two halves of the year for a split: November to April, and May to October.
+_COOL_MONTHS = (11, 12, 1, 2, 3, 4)
+
+
+@dataclass(frozen=True)
+class Change:
+    """One experiment. ``by`` is the other column, or ``TIME_OF_YEAR`` for a split."""
+
+    kind: Literal["delay", "curve", "together", "split"]
+    column: str
+    by: str = ""
+    delay: int = 0
+
+
+@dataclass(frozen=True)
+class Spec:
+    """Which columns the regression uses, and what has been changed since the plain version."""
+
+    columns: tuple[str, ...]
+    changes: tuple[Change, ...] = ()
+
+    def delay(self, column: str) -> int:
+        return next((c.delay for c in reversed(self.changes) if c.kind == "delay" and c.column == column), 0)
+
+    def plus(self, change: Change) -> Spec:
+        unknown = [c for c in (change.column, change.by) if c and c not in self.columns and c != TIME_OF_YEAR]
+        if unknown or change.column == TIME_OF_YEAR:
+            raise IdeaError(f"The regression does not use {unknown[0] if unknown else change.column}.")
+        if change.column == change.by:
+            raise IdeaError("Choose two different columns.")
+        if change.kind == "delay" and not 0 <= change.delay <= LONGEST_DELAY:
+            raise IdeaError(f"The delay must be from 0 to {LONGEST_DELAY} months.")
+        if change in self.changes or change.kind == "delay" and change.delay == self.delay(change.column):
+            raise IdeaError("The regression already has that.")
+        return replace(self, changes=(*self.changes, change))
+
+    def minus(self, change: Change) -> Spec:
+        return replace(self, changes=tuple(c for c in self.changes if c != change))
+
+    def without(self, column: str) -> Spec:
+        return Spec(tuple(c for c in self.columns if c != column),
+                    tuple(c for c in self.changes if column not in (c.column, c.by)))
+
+
+@dataclass(frozen=True)
+class Verdict:
+    better: bool
+    #: Chance of an improvement at least this large if the change did nothing.
+    p: float
+    #: Typical miss, in the target's unit.
+    before: float
+    after: float
+
+
+@dataclass
+class Regression:
+    """``frame`` holds every month. Only the first ``explored`` rows are ever fitted."""
+
+    frame: pd.DataFrame
+    target: str
+    explored: int
+    _centre: pd.Series = field(init=False)
+    _spread: pd.Series = field(init=False)
+    _median: pd.Series = field(init=False)
+
+    def __post_init__(self) -> None:
+        early = self.frame.iloc[: self.explored]
+        self._centre, self._spread, self._median = early.mean(), early.std(), early.median()
+
+    # --- predictions ------------------------------------------------------------------
+
+    def left_out(self, spec: Spec) -> np.ndarray:
+        """What each explored month would be, from a fit that never saw the years around it."""
+        terms, y = self._terms(spec), self._y()
+        known = self._known(terms, y)
+        out = np.full(len(y), np.nan)
+        for block in np.array_split(np.arange(self.explored), _BLOCKS):
+            fit = known.copy()
+            fit[block] = False
+            out[block] = terms[block] @ _fit(terms, y, fit)
+        return out
+
+    def later(self, spec: Spec) -> np.ndarray:
+        """What each held-back month would be, from a fit on every explored month."""
+        terms = self._terms(spec)
+        out = np.full(len(terms), np.nan)
+        out[self.explored :] = terms[self.explored :] @ self._coefficients(spec)
+        return out
+
+    def compare(self, before: Spec, after: Spec, held_back: bool = False) -> Verdict:
+        """Does ``after`` predict better? On years left out of the fit, or on the held-back ones."""
+        predict = self.later if held_back else self.left_out
+        old, new = self._y() - predict(before), self._y() - predict(after)
+        both = ~np.isnan(old) & ~np.isnan(new)
+        carried = _carried_over(old)
+        gains = _new(old, carried) ** 2 - _new(new, carried) ** 2
+        gain, p = average(gains[~np.isnan(gains)])
+        old, new = old[both], new[both]
+        return Verdict(gain > 0 and p / 2 < 0.05, p / 2 if gain > 0 else 1 - p / 2, _typical(old), _typical(new))
+
+    def misses(self, spec: Spec) -> pd.Series:
+        """Actual minus predicted, for explored months left out of the fit."""
+        return pd.Series(self._y() - self.left_out(spec), index=self.frame.index).iloc[: self.explored].dropna()
+
+    # --- effects ----------------------------------------------------------------------
+
+    def effect(self, spec: Spec, column: str, where: np.ndarray | None = None) -> float:
+        """
+        How much the target changes with a typical swing in ``column``, the others staying as they were.
+
+        Averaged over the explored months, or over those in ``where``.
+        """
+        beta, half = self._coefficients(spec), self._spread[column] / 2
+        up, down = (self._terms(spec, {column: step}) @ beta for step in (half, -half))
+        gap = (up - down)[: self.explored]
+        return float(np.nanmean(gap if where is None else gap[where[: self.explored]]))
+
+    def high(self, spec: Spec, by: str) -> np.ndarray:
+        """Months where ``by`` is above its middle value, or that fall in November to April."""
+        if by == TIME_OF_YEAR:
+            return np.isin(months(self.frame).month, _COOL_MONTHS)
+        return self.frame[by].shift(spec.delay(by)).to_numpy(float) > self._median[by]
+
+    # --- plumbing ---------------------------------------------------------------------
+
+    def _y(self) -> np.ndarray:
+        return self.frame[self.target].to_numpy(float)
+
+    def _known(self, terms: np.ndarray, y: np.ndarray) -> np.ndarray:
+        return ~np.isnan(terms).any(axis=1) & ~np.isnan(y) & (np.arange(len(y)) < self.explored)
+
+    def _coefficients(self, spec: Spec) -> np.ndarray:
+        terms, y = self._terms(spec), self._y()
+        known = self._known(terms, y)
+        return _fit(terms, y, known)
+
+    def _terms(self, spec: Spec, moved: dict[str, float] | None = None) -> np.ndarray:
+        """The time of year, every column at its delay, and whatever the changes add."""
+        x = {
+            c: ((self.frame[c].shift(spec.delay(c)) + (moved or {}).get(c, 0.0) - self._centre[c]) / self._spread[c]).to_numpy(float)
+            for c in spec.columns
+        }
+        month = months(self.frame).month.to_numpy()
+        terms = [np.ones(len(month)), *((month == m).astype(float) for m in range(2, 13)), *x.values()]
+        for change in dict.fromkeys(c for c in spec.changes if c.kind != "delay"):
+            if change.kind == "curve":
+                terms.append(x[change.column] ** 2)
+            elif change.kind == "together":
+                terms.append(x[change.column] * x[change.by])
+            else:
+                # Which group a month is in does not move with the column, so its effect is read within each.
+                high = self.high(spec, change.by).astype(float)
+                if change.by != TIME_OF_YEAR:
+                    terms.append(high)
+                terms.append(high * x[change.column])
+        return np.column_stack(terms)
+
+
+def _fit(terms: np.ndarray, y: np.ndarray, use: np.ndarray) -> np.ndarray:
+    """Least squares, then again on what is new each month, given how much of a miss carries over."""
+    beta, *_ = np.linalg.lstsq(terms[use], y[use], rcond=None)
+    carried = _carried_over(np.where(use, y - terms @ beta, np.nan))
+    fresh = use & np.append(False, use[:-1])
+    beta, *_ = np.linalg.lstsq(_new(terms, carried)[fresh], _new(y, carried)[fresh], rcond=None)
+    return beta
+
+
+def _carried_over(misses: np.ndarray) -> float:
+    """The share of one month's miss that is still there the next month."""
+    now, last = misses[1:], misses[:-1]
+    both = ~np.isnan(now) & ~np.isnan(last)
+    return float(np.clip(now[both] @ last[both] / (last[both] @ last[both]), 0.0, 0.95))
+
+
+def _new(values: np.ndarray, carried: float) -> np.ndarray:
+    return np.concatenate([np.full_like(values[:1], np.nan), values[1:] - carried * values[:-1]])
+
+
+def _typical(misses: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(misses**2)))

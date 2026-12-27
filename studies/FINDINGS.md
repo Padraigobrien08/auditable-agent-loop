@@ -295,6 +295,28 @@ hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
 - **For the write-up**: ask a model for simple facts and let code combine them. Read the reasons before
   deciding that a model cannot do something.
 
+### F30. All four wrong judgements were contradicted by another agent in the same run
+*Observed, study 4's second practice, 2026-12-27.* Two were backwards against the agent's own reason, such as
+"litter causes temperature". Two were fair arguments our key did not allow. Each time, another agent working
+on another link in the same table had said the opposite, and nothing compared them.
+- **Source**: `data/evaluation/agents_on_patterns/practice-models-2/`
+- **For the write-up**: agents working in parallel need work that is independent. This was not.
+
+### F31. A test that uses only what is new each month finds more, with no more false alarms
+*Made-up data, 150 tables of each sort, 2026-12-27.* When the target's misses carry over from month to month,
+this kept 91 to 100% of real changes and no lucky ones. Of the real ones, 77 to 96% also passed the final
+test, against 50 to 77% with plain least squares. Lucky changes passed it up to 6% of the time.
+- **Repeat**: `python3 -m studies.supporting.changes_kept_by_luck`
+- **Do not claim**: these rates for other data. The effects were large, and we chose them.
+
+### F32. A plain regression does most of the work on the climate data
+*Observed, no model, 2026-12-27.* Fitted on 1960 to 2003, its typical miss on 2004 to 2025 is 0.13 °C, against
+0.66 °C from the time of year alone. CO2 and El Niño hold up. El Niño's known delay of a few months does
+**not** pass on the early years, so the app says it is no more than luck could do. It does look better on the
+later years, which we saw while building. We left the test as it was.
+- **Repeat**: `python3 -m pytest tests/test_insights_api.py -k temperature`
+- **Do not claim**: that this shows CO2 warms the world. Anything that rises smoothly would fit as well.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -305,7 +327,7 @@ hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
 | 2 | Padraig: none recorded before the run | |
 | 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | First half right (+27.5). Second half mostly wrong: it said it could not tell for 58 of 80 columns |
 | 3 | Padraig: none recorded before the run | |
-| 4 | Claude, after 40 practice runs: the agents score within 5 points of allowing for everything, so rule 1 fails. With names hidden they score near 50, so names matter | |
+| 4 | Claude, after 40 practice runs: the agents score within 5 points of allowing for everything, so rule 1 fails. With names hidden they score near 50, so names matter | Parked before it was run |
 
 ## Cost so far
 

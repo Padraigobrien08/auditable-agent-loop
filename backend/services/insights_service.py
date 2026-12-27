@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import pandas as pd
 
-from analyst import Budget, Column, Event, Table, find_insights
+from analyst import Budget, Column, Event, Table, explain, find_insights
 from backend.config.settings import Settings
 from backend.services import analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
@@ -32,8 +32,23 @@ def _climate() -> Table:
 
 def start_search(slug: str, settings: Settings) -> Iterator[Event]:
     """Check everything that can refuse, then return the stream of events."""
+    table = _table(slug)
+    return analyst_service.run_live(
+        "insights", settings, lambda model, limit: find_insights(table, Budget(max_cost_usd=limit), model)
+    )
+
+
+def start_explaining(slug: str, target: str, settings: Settings) -> Iterator[Event]:
+    """The same, for what goes with one column."""
+    table = _table(slug)
+    if target not in table.columns:
+        raise DatasetNotFound(f"{slug}/{target}")
+    return analyst_service.run_live(
+        f"explain {target}", settings, lambda model, limit: explain(table, target, Budget(max_cost_usd=limit), model)
+    )
+
+
+def _table(slug: str) -> Table:
     if slug != "climate":
         raise DatasetNotFound(slug)
-    return analyst_service.run_live(
-        "insights", settings, lambda model, limit: find_insights(_climate(), Budget(max_cost_usd=limit), model)
-    )
+    return _climate()

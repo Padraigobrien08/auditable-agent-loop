@@ -12,7 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from analyst.patterns import _correlation, _leftover, _months, _smooth_terms, link
+from analyst.patterns import _correlation, _leftover, _smooth_terms, link, months
 
 MONTHS, TABLES = 264, 1000
 _SHORTEST_SLIDE = 24
@@ -30,7 +30,7 @@ def one(args: tuple[int, float]) -> list[bool]:
     rng = np.random.default_rng([11, seed, MONTHS])
     index = pd.period_range("2000-01", periods=MONTHS, freq="M").astype(str)
     table = pd.DataFrame({"a": _noise(rng, stays), "b": _noise(rng, stays)}, index=index)
-    terms = _smooth_terms(_months(table))
+    terms = _smooth_terms(months(table))
     x, y = (_leftover(table[c].to_numpy(), terms) for c in ("a", "b"))
     seen = abs(_correlation(x, y))
     slides = range(_SHORTEST_SLIDE, MONTHS - _SHORTEST_SLIDE + 1)

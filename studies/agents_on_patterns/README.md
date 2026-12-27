@@ -1,6 +1,9 @@
 # Study 4: are the agents worth having?
 
-Status: **design frozen 2026-12-27**, before any study table was made. Not run yet.
+Status: **parked 2026-12-27, before it was run.** The question was too broad: it asked what causes what across a
+whole table, two columns at a time. The app now starts from one target column instead
+([`2026-12-27-one-target.md`](../../docs/decisions/2026-12-27-one-target.md)). Only practice tables were ever
+made, and their results stay below. The design is as it was frozen.
 
 **Question**: code finds the patterns. Does an agent looking at each one make the list of insights more
 correct, compared with rules that need no AI?

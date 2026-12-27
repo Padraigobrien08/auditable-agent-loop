@@ -7692,6 +7692,51 @@
         ]
       }
     },
+    "/v1/insights/{dataset}/explain/{target}": {
+      "post": {
+        "description": "What goes with one column. Streams one JSON event per line, as each experiment finishes.",
+        "operationId": "explain_column_v1_insights__dataset__explain__target__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explain Column",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/v1/insights/{dataset}/search": {
       "post": {
         "description": "Look for patterns. Streams one JSON event per line, as each idea is tested.",
