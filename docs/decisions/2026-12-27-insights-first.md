@@ -43,8 +43,7 @@ agent choosing where to look could do better.
    (F22), and one insight had its order backwards (F23).
 3. Code finds the patterns and one agent investigates each. *Built 2026-12-27.* Five real runs changed no
    result on the climate data (F25, F26), which has few common causes to find.
-4. **Study 4:** the script alone against the script with agents, on made-up data with known patterns and
-   known common causes. If the agents do not remove more false explanations without removing real
-   patterns, they come out, and the project is presented as a study of where agents help.
+4. **Study 4:** rules that need no AI against the script with agents, on made-up data with known patterns and
+   known common causes. *Drafted 2026-12-27:* [`studies/agents_on_patterns/`](../../studies/agents_on_patterns/README.md). If the agents do not beat the best such rule, it replaces them, and the project is presented as a study of where agents help.
 5. Uploads, and asking a what-if about an insight. The what-if agent handles only weekly data and
    percentage changes so far.

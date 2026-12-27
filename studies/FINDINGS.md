@@ -263,6 +263,23 @@ the same six hold up. What they add is explanations, a doubt for each, and a vie
 - **Do not claim**: that they are useless, or that the explanations are right. This table has few common
   causes to find. Study 4 needs data that has them.
 
+### F27. A perfect judge exposed a fault that good tests had missed
+*Tested on 8 practice tables with a false link and delays, 2026-12-27.* The app allowed for a common cause at one moment
+only. When the cause reached the two columns at different times, the false link stayed: a judge who knew the
+answer kept out 2 of 8. Allowing for the cause's previous six months as well, on the same tables, it kept
+out 8 of 8.
+- **Repeat**: `python3 -m studies.supporting.one_moment_is_not_enough`
+- **Do not claim**: that six months is always enough. The delays here were one to three.
+- **For the write-up**: run the answer key through the whole system before paying for a model. If the key
+  fails, the system is at fault and not the model.
+
+### F28. "Allow for everything" is a strong rival
+*Practice, 80 tables, 2026-12-27.* With no AI, allowing for every other column scored 82 of 100, against 52
+for suspecting nothing and 94 for knowing the answer. It loses only when everything happens in the same
+month, where it hides real links.
+- **Source**: `data/evaluation/agents_on_patterns/practice-policies.jsonl`
+- **Do not claim**: that it is good advice in general. These tables have five columns and 600 months.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

@@ -23,6 +23,8 @@ from agentic.simulation.drivers import t_critical
 #: Columns this well described by a smooth line over time cannot be told apart from time itself.
 _JUST_A_TREND = 0.98
 _FEWEST_MONTHS = 120
+#: What is allowed for counts at the same time and for this many months before.
+_REACH = 6
 #: "Recent" for the order of two columns: this many months back.
 _RECENT = 6
 _ALIKE_FOR = 24
@@ -93,7 +95,8 @@ def link(table: pd.DataFrame, first: str, second: str, delay: int, allowing_for:
         if 1 - np.nanvar(_leftover(y, terms)) / np.nanvar(y) > _JUST_A_TREND:
             return Test("cannot_tell", 1.0, 0.0, f"{column} is so close to a smooth trend that anything else "
                         "with a trend would seem to follow it")
-    others = [table[c].shift(delay).to_numpy(float) for c in allowing_for]
+    # A cause of both may reach each of them at a different time, so its recent past counts too.
+    others = [table[c].shift(delay + k).to_numpy(float) for c in allowing_for for k in range(_REACH + 1)]
     terms = np.column_stack([terms, *others])
     x = _leftover(table[first].shift(delay).to_numpy(float), terms)
     y = _leftover(table[second].to_numpy(float), terms)
