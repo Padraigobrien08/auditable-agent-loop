@@ -33,13 +33,24 @@ export type Finding = {
   models_kept: number;
 };
 
+export type Insight = {
+  idea: string;
+  /** `could_not_check`: the held-back months could not have shown it either way. */
+  status: "held_up" | "did_not_hold" | "could_not_check";
+  headline: string;
+  detail: string;
+  meaning: string | null;
+};
+
+export type Report = { insights: Insight[]; ideas_tried: number; explored: string; held_back: string };
+
 export type InvestigationEvent = {
   investigator: string;
   seq: number;
   round: number;
   /** Code runs the standard checks; the agent picks the rest. Missing in older recordings. */
   by?: "agent" | "code";
-  kind: "started" | "step" | "finding" | "failed";
+  kind: "started" | "step" | "finding" | "report" | "failed";
   tool: string | null;
   why: string | null;
   arguments: Record<string, unknown>;
@@ -47,6 +58,7 @@ export type InvestigationEvent = {
   result: Record<string, unknown>;
   ok: boolean;
   finding: Finding | null;
+  report?: Report | null;
   cost_usd: number;
 };
 

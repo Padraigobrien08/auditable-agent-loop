@@ -7692,6 +7692,42 @@
         ]
       }
     },
+    "/v1/insights/{dataset}/search": {
+      "post": {
+        "description": "Look for patterns. Streams one JSON event per line, as each idea is tested.",
+        "operationId": "search_for_insights_v1_insights__dataset__search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search For Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/v1/interest": {
       "post": {
         "operationId": "register_interest_v1_interest_post",

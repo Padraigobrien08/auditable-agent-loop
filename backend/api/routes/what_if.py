@@ -5,12 +5,12 @@ arithmetic only. ``ask`` calls a model, so it is off by default and capped.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from analyst import Finding
+from analyst import Event, Finding
 from backend.config.settings import get_settings
 from backend.schemas.what_if import AskRequest, ReviseRequest
 from backend.services.analyst_service import DailyLimitReached, LiveRunsUnavailable, revise, start_investigation
@@ -34,11 +34,10 @@ def revise_what_if(dataset: str, body: ReviseRequest) -> Finding:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.post("/{dataset}/ask", response_class=StreamingResponse)
-def ask_what_if(dataset: str, body: AskRequest) -> StreamingResponse:
-    """Investigate a question. Streams one JSON event per line, as each step finishes."""
+def stream_events(dataset: str, start: Callable[[], Iterator[Event]]) -> StreamingResponse:
+    """Send a live run's events as they happen, or say why it cannot start."""
     try:
-        events = start_investigation(dataset, body.question, get_settings())
+        events = start()
     except DatasetNotFound as exc:
         raise _not_found(dataset) from exc
     except LiveRunsUnavailable as exc:
@@ -53,3 +52,9 @@ def ask_what_if(dataset: str, body: AskRequest) -> StreamingResponse:
     return StreamingResponse(
         lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
     )
+
+
+@router.post("/{dataset}/ask", response_class=StreamingResponse)
+def ask_what_if(dataset: str, body: AskRequest) -> StreamingResponse:
+    """Investigate a question. Streams one JSON event per line, as each step finishes."""
+    return stream_events(dataset, lambda: start_investigation(dataset, body.question, get_settings()))

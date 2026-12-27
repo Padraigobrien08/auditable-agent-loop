@@ -10,6 +10,7 @@ from backend.api.routes import (
     demos,
     evaluations,
     health,
+    insights,
     interest,
     investigations,
     projects,
@@ -25,7 +26,8 @@ api_router.include_router(interest.router)
 # publication (``Investigation.demo_slug``), enforced per request in the route's service —
 # so this must stay *outside* the authenticated group below.
 api_router.include_router(demos.router)
-# Also public: simulates over bundled demo data only, with no database, model call or spend.
+# Also public: bundled demo data only and no database. Model calls are off by default and capped.
+api_router.include_router(insights.router)
 api_router.include_router(what_if.router)
 api_router.include_router(projects.router, dependencies=[Depends(get_current_active_user)])
 api_router.include_router(conversations.router, dependencies=[Depends(get_current_active_user)])

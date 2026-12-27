@@ -13,7 +13,7 @@ import pandas as pd
 
 from analyst import Dataset
 
-_DATASETS = Path(__file__).resolve().parents[2] / "demo" / "datasets"
+DATASETS = Path(__file__).resolve().parents[2] / "demo" / "datasets"
 
 #: Slug -> (file, time column).
 _CATALOG = {"shop-sales": ("shop_ads.csv", "week")}
@@ -32,4 +32,4 @@ def dataset_for_analyst(slug: str) -> Dataset:
     if slug not in _CATALOG:
         raise DatasetNotFound(slug)
     filename, time_column = _CATALOG[slug]
-    return Dataset(pd.read_csv(_DATASETS / filename), time_column)
+    return Dataset(pd.read_csv(DATASETS / filename), time_column)

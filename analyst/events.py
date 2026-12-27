@@ -56,6 +56,24 @@ class Finding(_Record):
     models_kept: int = 0
 
 
+class Insight(_Record):
+    idea: str
+    #: ``could_not_check``: the held-back months could not have shown it either way.
+    status: Literal["held_up", "did_not_hold", "could_not_check"]
+    headline: str = Field(description="Written by code from the numbers, never by the model.")
+    detail: str
+    meaning: str | None = Field(default=None, description="What the model makes of it, which code cannot check.")
+
+
+class Report(_Record):
+    """What came of looking through a table with no question asked."""
+
+    insights: list[Insight] = []
+    ideas_tried: int = 0
+    explored: str
+    held_back: str
+
+
 class Event(_Record):
     investigator: str
     seq: int
@@ -63,7 +81,7 @@ class Event(_Record):
     round: int
     #: Whether the model chose this step, or it is one of the checks code always runs.
     by: Literal["agent", "code"] = "agent"
-    kind: Literal["started", "step", "finding", "failed"]
+    kind: Literal["started", "step", "finding", "report", "failed"]
     tool: str | None = None
     #: The model's reason for this step, or null if it was withheld for an unsupported number.
     why: str | None = None
@@ -73,4 +91,5 @@ class Event(_Record):
     result: dict[str, Any] = {}
     ok: bool = True
     finding: Finding | None = None
+    report: Report | None = None
     cost_usd: float = Field(default=0.0, description="Total spent so far by this investigator.")

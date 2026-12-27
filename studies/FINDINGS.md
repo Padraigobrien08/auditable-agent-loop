@@ -209,6 +209,16 @@ enquiries in 8 of 20.
 - **Source**: as F18.
 - **Lead to follow**: a person can correct exactly these on the page. Whether they do is untested.
 
+### F21. Smooth data fools a plain correlation test half the time
+*Tested, 2026-12-27, while building the insights agent.* On 1,000 tables of pure noise where each month
+keeps 90% of the last, a plain correlation test saw a link in 52.6%. It should be 5%. Sliding one column
+against the other, which was my first design, gave 8.0%, and at the stricter 1% level it gave 4.2%.
+Counting only independent months gave 4.9% and 0.7%, so the app uses that. A test that failed by 1 in 100
+is what exposed the first design.
+- **Repeat**: `python3 -m studies.supporting.noise_that_looks_like_a_link`
+- **Do not claim**: that the app's insights are right 95% of the time. This is one kind of noise, and it
+  says nothing about links that are real but have another explanation.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
