@@ -28,6 +28,12 @@ they left the agent filling in a form. So the rules of evidence stay fixed and t
   (alpha spending). All its bars add up to 2.5%, and the searches share another 2.5%. Looking is free.
 - **New columns are built from simple conditions**, not from code the agent writes.
 
+*First five real runs, 2026-12-27:* it held up, but all five copies made the same opening moves and none of their
+columns was kept (F45 to F47). Several agents will need different jobs, not more freedom.
+
+**The goal, in Padraig's words:** "perfect results are not the goal here, a robust production level flexible multi
+agent system is". So results decide whether a part is honest and useful, and are not something to polish.
+
 **Alternative not taken:** letting the agent write Python in a sandbox. It could test anything, but the steps
 would be harder to read, and hidden tries harder to count. It is the next step if the conditions prove too few.
 

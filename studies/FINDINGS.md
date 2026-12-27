@@ -434,6 +434,27 @@ the worst years never got one kept in 12 tries a table. One that secretly tries 
 got one kept in 1 table of 150, and it did not hold up later. A real agent is told a result only when
 the try is counted, so the second is worse than it could be.
 
+### F45. Free to choose, five agents opened with the same move
+*Practice, five real runs on bikes up to 1 May 2012, 2026-12-27.* All five looked at the worst day first, then made
+or tested something to fit it, then moved to the next worst day. All five then looked
+at the same second day, and three of the four who looked again chose the same third. Nobody looked at 27 August 2011, where the wind reaches 56 km/h and the
+record then stops.
+- **For the write-up**: running copies of one agent side by side buys repetition, not variety. Several agents need
+  different jobs.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-free-practice/`
+
+### F46. None of 16 made-up columns was kept, and no odd day was recognised
+*The same five runs.* Every column was a mix of cold, warm, wet, weekend and rush hour made to fit one bad day. What was
+kept came from code's search (7 changes) or a listed change (1). Asked about six odd days each, the agents
+said "no idea" 30 times out of 30, though the prompt names Washington DC and the list includes Hurricane Irene.
+- **Do not claim**: that made-up columns don't work. F43 shows the right one can. These were not the right ones.
+- **Good sign**: with nothing to say, it said so, and made nothing up.
+
+### F47. The loop held, but one long conversation gets dear
+*The same five runs.* No crash, no limit reached, and every agent stopped by itself after 8 to 14 turns. 10 of 61 turns
+were refused, 4 of them for making a column it already had. A run cost $0.04 to $0.07, six times the fixed version,
+because each turn sends the whole conversation again: the last turns cost about twice the first.
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -463,7 +484,8 @@ the try is counted, so the second is worse than it could be.
 | Study 4, second practice | 20 | $0.24 |
 | Explain, first runs | 5 | $0.06 |
 | Explain, bikes practice | 5 | $0.05 |
-| **Total** | **960** | **$6.59** (from unrounded figures) |
+| Explain, freer agent on bikes | 5 | $0.33 |
+| **Total** | **965** | **$6.92** (from unrounded figures) |
 
 ## For the write-up
 
