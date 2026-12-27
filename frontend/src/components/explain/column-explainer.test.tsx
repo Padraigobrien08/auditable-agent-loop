@@ -129,6 +129,18 @@ it("puts a new run’s id in the address, so a reload opens what was saved", asy
   expect(window.location.search).toBe("?run=abc");
 });
 
+it("keeps what was recorded apart from what the agent makes of it", async () => {
+  const LOOKED = { ...base, seq: 1, kind: "step", by: "agent", tool: "look_up", summary: "Monday: 85 mm of rain.", result: { rows: ["85 mm of rain, more than on any other day."], source: "NOAA" } };
+  const recorded = { ...odd("1976", "A flood kept people in.", "recorded"), record: "85 mm of rain.", source: "NOAA" };
+  await run([LOOKED, { ...ANSWER, explanation: { ...ANSWER.explanation, odd_periods: [recorded, odd("1990", null, "no_idea")] } }]);
+  const text = screen.getByRole("region", { name: "Answer" }).textContent;
+  expect(text).toMatch(/NOAA recorded: 85 mm of rain\..*It may not be the reason: A flood kept people in\./);
+  expect(text!.match(/recorded:/g)).toHaveLength(1);
+  const steps = within(screen.getByRole("region", { name: "Experiments" }));
+  expect(steps.getByText("Looked up the records for a day")).toBeTruthy();
+  expect(steps.getByText("What NOAA recorded")).toBeTruthy();
+});
+
 it("says when it cannot start", async () => {
   await run([{ detail: "Live questions are switched off on this server." }], 503);
   expect(screen.getByRole("alert").textContent).toMatch(/switched off/);

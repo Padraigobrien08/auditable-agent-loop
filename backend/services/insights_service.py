@@ -1,7 +1,8 @@
 """
 The bundled public tables the analyst looks through: climate by the month, and bike rides by the hour.
 
-Where each column comes from is in ``demo/datasets/climate.md`` and ``bikes.md``.
+Where each column comes from is in ``demo/datasets/climate.md`` and ``bikes.md``, and what agents can look up
+about one day in ``bikes_records.md``.
 """
 
 from __future__ import annotations
@@ -13,7 +14,19 @@ from uuid import UUID
 
 import pandas as pd
 
-from analyst import Budget, Column, Event, Model, Table, explain, explore, explore_as_team, find_insights
+from analyst import (
+    Budget,
+    Column,
+    Event,
+    Model,
+    Reading,
+    Records,
+    Table,
+    explain,
+    explore,
+    explore_as_team,
+    find_insights,
+)
 from backend.config.settings import Settings
 from backend.services import analyst_run_service, analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
@@ -42,13 +55,21 @@ _BIKES = {
     "days_open": Column("the scheme’s age", "days", "Days since the first day of this record, while the scheme was new and growing"),
 }
 
+#: What an agent can look up about a day in Washington.
+_WASHINGTON = {
+    "rain": Reading("{} mm of rain", "more"), "snow": Reading("{} mm of new snow", "more"),
+    "high": Reading("a high of {} °C", "hotter", "colder"), "gust": Reading("gusts up to {} km/h", "stronger"),
+}
+
+
 
 @lru_cache(maxsize=2)
 def _table(slug: str) -> Table:
     if slug == "climate":
         return Table(pd.read_csv(DATASETS / "climate.csv", index_col="month"), _CLIMATE)
     if slug == "bikes":
-        return Table(pd.read_csv(DATASETS / "bikes.csv", index_col="hour"), _BIKES, "hour")
+        records = Records("NOAA", pd.read_csv(DATASETS / "bikes_records.csv", index_col="date"), _WASHINGTON)
+        return Table(pd.read_csv(DATASETS / "bikes.csv", index_col="hour"), _BIKES, "hour", records)
     raise DatasetNotFound(slug)
 
 

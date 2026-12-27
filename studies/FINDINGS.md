@@ -484,6 +484,18 @@ not single days.
   An investigator now stops while it can still pay for it.
 - **Source**: `data/evaluation/explain/2026-12-27-bikes-team-practice-2/`
 
+### F52. Weather records explain strange days, but do not improve the regression
+*Practice days only, 2026-12-27, no model.* We took the eight days up to 20 November 2011 that kept coming up as badly
+predicted, and looked them up in NOAA's records.
+- **Rain**: 6 of the 8 had 13 mm or more, against 24 of all 324 days. **Severe weather reports**: 4 of 8, against 34 of 324.
+- **As columns, nothing**: 13 were tried (rain by the hour and the day, gusts, snow, heat, thunder, public holidays), each
+  plain and by hour of the day. None of the 26 tests passed code's bar. Extreme days are too few to move an overall pattern.
+- **How strict "stands out" should be**: a reading rarer than 95% of days, or an official report. That picks 23% of all days
+  and 5 of the 8. At 90% it was 35% and 7. We chose the stricter one after seeing both, so neither share is a test.
+- **Still unexplained**: Saturday 30 April 2011, 110 rides an hour more than expected. Nothing stood out.
+- **Do not claim**: that weather caused these misses, or that the eight days are a fair sample. They were picked for being bad.
+- **Source**: `demo/datasets/bikes_records.csv`, `studies/supporting/records_as_columns.py`
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

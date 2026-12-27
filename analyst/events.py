@@ -98,9 +98,13 @@ class OddPeriod(_Record):
     miss: str
     #: What the table itself says about it.
     seen: str
+    #: What an outside source recorded that day, and who. Words and numbers from code, not from the agent.
+    record: str | None = None
+    source: str | None = None
     event: str | None = None
-    #: The agent's own word for how sure it is. Code has not checked it.
-    sure: Literal["know", "guess", "no_idea"] = "no_idea"
+    #: The agent's own word for how sure it is. Only ``recorded`` is checked: something stands out in the
+    #: record, and it has every name the agent used. Whether it caused the miss is never known.
+    sure: Literal["recorded", "know", "guess", "no_idea"] = "no_idea"
 
 
 class Explanation(_Record):

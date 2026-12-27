@@ -4881,13 +4881,36 @@
             "title": "Miss",
             "type": "string"
           },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
           "seen": {
             "title": "Seen",
             "type": "string"
           },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "sure": {
             "default": "no_idea",
             "enum": [
+              "recorded",
               "know",
               "guess",
               "no_idea"

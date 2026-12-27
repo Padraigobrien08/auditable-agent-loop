@@ -25,6 +25,7 @@ from .conversation import Conversation, text, tool
 from .events import Event, Insight, Report
 from .investigator import Budget, Model, ModelUnavailable
 from .patterns import IdeaError, Test, link, order, season, swing, trend
+from .records import Records
 from .regression import Every
 from .workbench import ToolError
 
@@ -72,6 +73,8 @@ class Table:
     frame: pd.DataFrame
     columns: Mapping[str, Column]
     every: Every = "month"
+    #: What an outside source recorded each day, for a table by the hour. No regression ever uses it.
+    records: Records | None = None
 
     @property
     def _explored_rows(self) -> int:

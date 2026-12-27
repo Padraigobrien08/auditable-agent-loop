@@ -10,6 +10,7 @@ once on a later period that neither the agent nor any earlier step has used.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any, Literal
 
@@ -21,11 +22,12 @@ from .events import Claim, Event, Explanation, OddPeriod
 from .insights import Table, _span, _start
 from .investigator import Budget, Model, ModelUnavailable
 from .patterns import IdeaError, just_a_trend, swing
+from .records import DayRecord
 from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, Every, Regression, Spec, Verdict
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 6
+PROMPT_VERSION = 7
 MOST_EXPERIMENTS = 4
 _ALLOWED = 0.05
 _WORST_PERIODS = 3
@@ -182,24 +184,34 @@ class _Explainer(Conversation):
     def _ask_what_happened(self) -> Iterator[Event]:
         self._odd = self._odd_periods(_ASKED_ABOUT)
         days = {f"period_{n}": period for n, period in enumerate(self._odd, 1)}
-        self.tell({"worst_misses": {name: f"{p.when}: {p.miss}. {p.seen}".strip() for name, p in days.items()}})
+        self.tell({"worst_misses": {
+            name: f"{p.when}: {p.miss}. {p.seen}{f' {p.source} recorded: {p.record}' if p.record else ''}".strip()
+            for name, p in days.items()
+        }})
+        levels = _SURE if any(p.record for p in self._odd) else _SURE[1:]
 
         def name_events(_: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
             if set(arguments) != set(days):
                 raise ToolError(f"Answer for exactly these: {', '.join(days)}.")
             for name, answer in arguments.items():
                 sure = answer.get("sure") if isinstance(answer, dict) else None
-                if sure not in _SURE:
-                    raise ToolError(f"For {name}, sure must be one of {', '.join(_SURE)}.")
-                days[name].sure = sure
-                days[name].event = None if sure == "no_idea" else self.checked(answer.get("event"))
+                if sure not in levels:
+                    raise ToolError(f"For {name}, sure must be one of {', '.join(levels)}.")
+                event = None if sure == "no_idea" else self.checked(answer.get("event"))
+                # Not refused, since asking again costs money. It is only not called recorded.
+                if sure == "recorded" and not self._backed(days[name], event):
+                    sure = "guess"
+                days[name].sure = sure  # type: ignore[assignment]
+                days[name].event = event
+            recorded = sum(p.sure == "recorded" and p.event is not None for p in self._odd)
             known = sum(p.sure == "know" and p.event is not None for p in self._odd)
             guessed = sum(p.sure == "guess" and p.event is not None for p in self._odd)
-            return f"Says it knows what happened in {known} of {len(days)}, and guesses {guessed}.", {
+            found = f"Found something in the records for {recorded} of {len(days)}. " if len(levels) == len(_SURE) else ""
+            return f"{found}Says it knows what happened in {known} of {len(days)}, and guesses {guessed}.", {
                 "odd_periods": [p.model_dump() for p in self._odd]
             }
 
-        yield from self.require([_events_tool(list(days))], name_events)
+        yield from self.require([_events_tool(list(days), levels)], name_events)
 
     # --- the agent's choices ------------------------------------------------------------
 
@@ -309,13 +321,31 @@ class _Explainer(Conversation):
         for period in average.abs().sort_values(ascending=False).index:
             if all(abs((period - other).n) > 1 for other in worst) and len(worst) < count:
                 worst.append(period)
+        records = [self._record_of(str(period)) for period in worst]
         return [
             OddPeriod(
                 when=period.strftime("%A %-d %B %Y" if hourly else "%Y"), seen=self._seen_in(str(period)),
+                record=record.words if record else None, source=self._table.records.source if record and self._table.records else None,
                 miss=f"{self._amount(average[period])} {'higher' if average[period] > 0 else 'lower'} than the regression says",
             )
-            for period in worst
+            for period, record in zip(worst, records, strict=True)
         ]
+
+    def _record_of(self, day: str) -> DayRecord | None:
+        """What was recorded on a day in the earlier period. Later days are never read."""
+        early, records = self._table.explored.index, self._table.records
+        return records.on(day, str(early[0])[:10], str(early[-1])[:10]) if records else None
+
+    def _backed(self, period: OddPeriod, event: str | None) -> bool:
+        """Whether something stands out in the record of that day, and it has every name the agent used."""
+        record = self._record_of(f"{pd.Timestamp(period.when):%Y-%m-%d}") if period.record else None
+        if record is None or not record.unusual or event is None:
+            return False
+        about = self._table.columns[self._target].about
+        known = set(re.findall(r"[a-z]+", f"{record.words} {period.when} {period.source} {about}".lower()))
+        # A capital at the start of a sentence need not be a name.
+        names = re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][A-Za-z]+", event)
+        return all(name.lower() in known for name in names)
 
     def _seen_in(self, period: str) -> str:
         """The other columns in that day or year, as the table has them."""
@@ -511,7 +541,7 @@ def _experiment_tools(columns: tuple[str, ...], every: Every) -> list[dict[str, 
     return tools
 
 
-_SURE = ("know", "guess", "no_idea")
+_SURE = ("recorded", "know", "guess", "no_idea")
 
 
 def _meaning_tool(names: list[str]) -> dict[str, Any]:
@@ -520,16 +550,20 @@ def _meaning_tool(names: list[str]) -> dict[str, Any]:
     })
 
 
-def _events_tool(names: list[str]) -> dict[str, Any]:
+def _events_tool(names: list[str], levels: tuple[str, ...]) -> dict[str, Any]:
+    from_records = (
+        "recorded: the records shown for that day say it, and it could change what people did. Use only what they say. "
+        if "recorded" in levels else ""
+    )
     return tool(
         "name_events",
         "What happened in each of these periods? Think of real events there and then: storms, holidays, closures, "
-        "eruptions, strikes, celebrations. Give the event's name if you remember one. know: you remember the event and "
+        "eruptions, strikes, celebrations. Give the event's name if you have one. " + from_records + "know: you remember the event and "
         "its date. guess: it fits, but you do not remember it. no_idea: nothing comes to mind. Do not make one up.",
         {name: {
             "type": "object", "additionalProperties": False, "required": ["event", "sure"],
             "properties": {"event": text("What happened, in one sentence. Empty if you have no idea."),
-                           "sure": {"type": "string", "enum": list(_SURE)}},
+                           "sure": {"type": "string", "enum": list(levels)}},
         } for name in names},
     )
 

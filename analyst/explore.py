@@ -51,7 +51,7 @@ most. Follow up what surprises you. If a miss reminds you of a real event or hab
 up in, make a column for that, and test it.
 
 Code keeps a change only if it predicts {stretches} left out of the fit clearly better. You have {tries} tries of \
-your own, and each one makes the bar higher for the next, so start with your best idea. Looking is free. The search \
+your own, and each one makes the bar higher for the next, so start with your best idea. Looking is free. {records}The search \
 does not use up your tries. You see an earlier period only. What is left is tested on a later one.
 
 Write in one or two short, plain sentences for someone who is not a statistician. Say when something is your \
@@ -81,18 +81,18 @@ def with_column(table: Table, name: str, values: np.ndarray, definition: str) ->
     """The table with a yes or no column that an agent made."""
     label = f"“{name.replace('_', ' ')}”"
     column = Column(label, "", definition, f"when it is {label}", f"when it is not {label}")
-    return Table(table.frame.assign(**{name: values}), {**table.columns, name: column}, table.every)
+    return replace(table, frame=table.frame.assign(**{name: values}), columns={**table.columns, name: column})
 
 
 class _Explorer(_Explainer):
-    prompt_version = 1
+    prompt_version = 2
     #: Its chance of being fooled by its own ideas, how many it gets, and turns of any kind.
     share, most_tries, most_turns = _SHARE, MOST_TRIES, MOST_TURNS
 
     def __init__(self, table: Table, target: str, limit: float, model: Model, chooser: str = "free", prompt: str = _PROMPT) -> None:
         super().__init__(table, target, limit, model, chooser, prompt.format(
             every=table.every, period="day" if table.every == "hour" else "year",
-            stretches=_STRETCHES[table.every], tries=self.most_tries,
+            stretches=_STRETCHES[table.every], tries=self.most_tries, records=self._about_records(table),
         ))
         self._searched: list[Spec] = []
         self._tried_by_code = 0
@@ -100,6 +100,9 @@ class _Explorer(_Explainer):
         self._to_show: dict[str, Any] | None = None
         #: Why the agent tried each thing, said before it saw the result.
         self._reasons: dict[str, str] = {}
+
+    def _about_records(self, table: Table) -> str:
+        return f"You can also look up what {table.records.source} recorded on one day. " if table.records else ""
 
     # --- the loop -----------------------------------------------------------------------
 
@@ -142,7 +145,7 @@ class _Explorer(_Explainer):
             self._meanings[f"{_start(self._describe(change))}."] = self._reasons.get(self._describe(change), "")
 
     def _tools(self) -> list[dict[str, Any]]:
-        tools = [self._look_tool()]
+        tools = [self._look_tool(), *([self._look_up_tool()] if self._table.records else [])]
         if self._own_tries < self.most_tries:
             tools.append(self._column_tool())
             if self._spec.columns:
@@ -157,6 +160,8 @@ class _Explorer(_Explainer):
     def _act(self, name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         if name == "look_at":
             answer = self._look_at(arguments)
+        elif name == "look_up":
+            answer = self._look_up(arguments)
         elif name == "make_column":
             answer = self._make_column(arguments)
         elif name == "search":
@@ -222,6 +227,16 @@ class _Explorer(_Explainer):
             f"{self._amount(gap)} {'more' if gap > 0 else 'less'} than expected.",
             {"rows": lines},
         )
+
+    def _look_up(self, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        when, records = str(arguments.get("when", "")), self._table.records
+        if records is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", when):
+            raise ToolError("when must look like 2011-02-28.")
+        if (record := self._record_of(when)) is None:
+            raise ToolError(f"There is no record of that day. You can look up {_span(self._table.explored)} only.")
+        name = pd.Period(when, freq="D").strftime("%A %-d %B %Y")
+        self._to_show = {"looked_up": name, "source": records.source, "record": record.lines}
+        return f"{name}: {record.lines[0]}", {"rows": list(record.lines), "source": records.source, "unusual": record.unusual}
 
     def _value(self, column: str, value: float) -> str:
         about = self._table.columns[column]
@@ -346,6 +361,12 @@ class _Explorer(_Explainer):
                     "regression expected, and every other column.", {
                         "why": text("What you want to find out."),
                         "when": text("The date, like 2011-02-28." if hourly else "The year, like 1975.")})
+
+    def _look_up_tool(self) -> dict[str, Any]:
+        source = self._table.records.source if self._table.records else ""
+        return tool("look_up", f"See what {source} recorded on one day, and how unusual it was. It is not in the table. It "
+                    "shows what else happened that day, not why the regression was wrong.", {
+                        "why": text("What you want to find out."), "when": text("The date, like 2011-02-28.")})
 
     def _conditions_schema(self) -> dict[str, Any]:
         return {"type": "array", "minItems": 1, "maxItems": 4, "items": {

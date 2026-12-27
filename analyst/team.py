@@ -42,7 +42,7 @@ _LEAD_PROMPT = """\
 You lead a small team investigating one column of a table with one row for every {every}: what goes with it, and why \
 it is sometimes far from what you would expect. Code has fitted a regression on the other columns, tried every simple \
 change to it, and does all the calculation. Your investigators can look closely at any {period}, make new columns out \
-of what they know about the world, and test them. They have only this table: they cannot look up news or records. Answer each question by calling the tool you are given.
+of what they know about the world, and test them. {records}Answer each question by calling the tool you are given.
 
 Give each investigator a different job, so they do not repeat each other. A good job is a question about people or \
 habits in the real world that new columns could answer. It is about something that happens again and again, not about \
@@ -63,7 +63,7 @@ know about the world, or test a change. Do not fit a column to one bad {period}.
 do again and again, and make a column for that.
 
 Code keeps a change only if it predicts {stretches} left out of the fit clearly better. You have {tries} tries, and each \
-one makes the bar higher for the next, so start with your best idea. Looking is free. You see an earlier period only.
+one makes the bar higher for the next, so start with your best idea. Looking is free. {records}You see an earlier period only.
 
 Write in one or two short, plain sentences for someone who is not a statistician. Say when something is your guess. A \
 regression shows what goes together, not what causes what. Do not state a number in words unless a tool gave it to you.
@@ -159,7 +159,7 @@ class _Investigator(_Explorer):
     def _act(self, name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         if name != "worst_misses":
             answer = super()._act(name, arguments)
-            self._looked = self._looked or name == "look_at"
+            self._looked = self._looked or name in ("look_at", "look_up")
             return answer
         conditions = self._conditions(arguments.get("conditions"))
         rows = np.min([self._rows_where(c) for c in conditions], axis=0) == 1
@@ -177,7 +177,7 @@ class _Investigator(_Explorer):
 
 
 class _Lead(_Explorer):
-    prompt_version = 2
+    prompt_version = 3
     shows_worst = False  # It made the lead ask about single days.
 
     def __init__(self, table: Table, target: str, limit: float, model: Model, seconds: float) -> None:
@@ -186,6 +186,11 @@ class _Lead(_Explorer):
         self._jobs: list[Job] = []
         self._asked: list[Job] = []
         self._count = 0
+
+    def _about_records(self, table: Table) -> str:
+        if table.records is None:
+            return "They have only this table: they cannot look up news or records. "
+        return f"They can look up what {table.records.source} recorded on one day. They cannot look up news. "
 
     def _investigate(self, reached: bool) -> Iterator[Event]:
         if self._spec.columns:

@@ -62,8 +62,11 @@ export type OddPeriod = {
   miss: string;
   seen: string;
   event: string | null;
-  /** The agent's own word for how sure it is. */
-  sure: "know" | "guess" | "no_idea";
+  /** What an outside source recorded that day. Missing in older recordings. */
+  record?: string | null;
+  source?: string | null;
+  /** The agent's own word for how sure it is. Code checks only `recorded`, against the record. */
+  sure: "recorded" | "know" | "guess" | "no_idea";
 };
 
 export type Explanation = {

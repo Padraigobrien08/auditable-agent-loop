@@ -71,6 +71,23 @@ bar and the retest, which a framework would not provide.
 may finish and go uncounted. A run lives in one server process, and a restart ends it
 (what it had done is saved, see below).
 
+## Looking a day up
+
+Agents can look up what NOAA recorded in Washington on one day (`analyst/records.py`). Code also adds the record to each
+of the days the regression got most wrong. It is for saying what happened, not for predicting better (F52).
+
+- **How unusual, not only what.** Code says how the day compares with the others the agent may see. "It rained" explains
+  nothing where it often rains.
+- **The agent may call an event recorded only if** something stands out that day and the record has every name it used.
+  Otherwise code calls it a guess. This does not check the meaning: a claim with no name in it can still be wrong. So the page
+  always shows the record beside it, and says it may not be the reason.
+- **Chosen: a small file in the repo.** The same answer every time, nothing to fail in the middle of a run, and no text
+  from the open internet that could steer an agent. It would be wrong for uploaded data, whose place and dates we
+  cannot know.
+- **Not chosen: Open-Meteo** (an estimate: 27 mm on 7 September 2011, where the station measured 72), **Wikipedia's daily news** (mostly
+  unrelated, which invites stories) and **live web search**.
+- **Known limit.** Held-back days are refused, although the file has them.
+
 ## Saved runs
 
 Each step is saved before the visitor sees it, as a row of its own (`analyst_run_events`, append only). So a restart

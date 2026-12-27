@@ -22,6 +22,7 @@ const GROUPS: { status: Claim["status"]; title: string }[] = [
 ];
 
 const SURE: Record<OddPeriod["sure"], string> = {
+  recorded: "What the agent makes of the record. It may not be the reason:",
   know: "The agent says it remembers this, not checked:",
   guess: "The agent’s guess, not checked:",
   no_idea: "The agent had no idea what happened.",
@@ -41,6 +42,7 @@ function title(step: InvestigationEvent): string {
   if (step.tool === "conclude") return "Summed up";
   if (step.tool === "search") return "Tried every simple change";
   if (step.tool === "look_at") return "Took a closer look";
+  if (step.tool === "look_up") return "Looked up the records for a day";
   if (step.tool === "stop") return "Decided to stop";
   if (step.tool === "assign") return "Split up the work";
   if (step.tool === "worst_misses") return "Looked for the worst misses";
@@ -137,7 +139,7 @@ function Step({ step, inLane = false }: Readonly<{ step: InvestigationEvent; inL
       ) : null}
       {rows.length && step.ok ? (
         <details className="mt-2 text-[13px]">
-          <summary className="cursor-pointer underline underline-offset-4">What it saw</summary>
+          <summary className="cursor-pointer underline underline-offset-4">{step.tool === "look_up" ? `What ${step.result.source as string} recorded` : "What it saw"}</summary>
           <Lines heading="" lines={rows} />
         </details>
       ) : null}
@@ -205,6 +207,11 @@ function Answer({ answer }: Readonly<{ answer: Explanation }>) {
                 <p className="mt-1 max-w-[65ch] tabular-nums">
                   {period.miss}. {period.seen}
                 </p>
+                {period.record ? (
+                  <p className="mt-1 max-w-[65ch] tabular-nums">
+                    <span className="text-[var(--muted)]">{period.source} recorded:</span> {period.record}
+                  </p>
+                ) : null}
                 <p className="mt-1 max-w-[65ch]">
                   <span className="text-[var(--muted)]">{SURE[period.event ? period.sure : "no_idea"]}</span> {period.event}
                 </p>
