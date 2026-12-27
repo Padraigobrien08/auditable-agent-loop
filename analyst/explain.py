@@ -31,7 +31,7 @@ _ALLOWED = 0.05
 _WORST_PERIODS = 3
 #: How many the agent is asked about. More than are shown, so that two alike do not look like a pattern.
 _ASKED_ABOUT = 6
-_FEWEST_HOURS = 12
+_FEWEST_HOURS, _FEWEST_MATCHING = 12, 3
 #: How the stretches left out of a fit, and what the time alone explains, are put into words.
 _STRETCHES: dict[Every, str] = {"month": "years", "hour": "weeks"}
 _ALONE: dict[Every, str] = {"month": "the time of year alone", "hour": "the hour and the month alone"}
@@ -69,6 +69,8 @@ def explain(table: Table, target: str, budget: Budget, model: Model, chooser: Ch
 
 class _Explainer(Conversation):
     prompt_version = PROMPT_VERSION
+    #: Whether it is shown the worst periods after each change.
+    shows_worst = True
 
     def __init__(self, table: Table, target: str, limit: float, model: Model, chooser: str, prompt: str) -> None:
         self._table, self._target, self._chooser = table, target, chooser
@@ -81,6 +83,7 @@ class _Explainer(Conversation):
         self._meanings: dict[str, str] = {}
         #: Columns the agent has made, and what each is in words.
         self._made: dict[str, str] = {}
+        self._gaps: list[str] = []
         self._explanation: str | None = None
         self._would_disprove: str | None = None
         super().__init__("a1", prompt, {
@@ -128,10 +131,10 @@ class _Explainer(Conversation):
             if self._tried[-1] in self._spec.changes:
                 yield self._look()
 
-    def _search(self) -> Iterator[Event]:
+    def _search(self, allowed: float = _ALLOWED) -> Iterator[Event]:
         """Code tries every experiment, keeps the one that predicts best, and looks again."""
         for _ in range(MOST_EXPERIMENTS):
-            summary, result = self._search_round()
+            summary, result = self._search_round(allowed)
             yield self.step("search", by="code", summary=summary, result=result)
             if not result["kept"]:
                 return
@@ -237,7 +240,7 @@ class _Explainer(Conversation):
         self._experiments += 1
         if kept:
             self._spec = changed
-        return outcome, {"kept": kept, "change": self._describe(change)}
+        return outcome, {"kept": kept, "change": self._describe(change), "p": verdict.p}
 
     def _bar(self) -> float:
         """How unlikely luck must be before the next change is kept."""
@@ -277,16 +280,22 @@ class _Explainer(Conversation):
     def _show(self, name: str, summary: str, why: str) -> Event:
         shown = {
             "says": [f"{self._headline(c)} {self._size(c)}" for c in self._spec.columns],
-            "worst_periods": [f"{p.when}: {p.miss}" for p in self._odd_periods(_WORST_PERIODS)],
         }
+        if self.shows_worst:
+            shown["worst_periods"] = [f"{p.when}: {p.miss}" for p in self._odd_periods(_WORST_PERIODS)]
         self.tell({"regression_now": summary, **shown})
         return self.step(name, by="code", why=why, summary=summary, result=shown)
 
-    def _odd_periods(self, count: int) -> list[OddPeriod]:
-        """The years, or days, with the largest average miss, leaving out any next to one already listed."""
+    def _odd_periods(self, count: int, where: np.ndarray | None = None) -> list[OddPeriod]:
+        """
+        The years, or days, with the largest average miss, leaving out any next to one already listed. With
+        ``where``, only those rows count.
+        """
         hourly, misses = self._table.every == "hour", self._regression.misses(self._spec)
+        if where is not None:
+            misses = misses[pd.Series(where, index=self._table.frame.index).reindex(misses.index).to_numpy(bool)]
         periods = misses.groupby(pd.PeriodIndex(misses.index, freq="D" if hourly else "Y"))
-        average = periods.mean()[periods.count() >= (_FEWEST_HOURS if hourly else 1)]
+        average = periods.mean()[periods.count() >= (1 if not hourly else _FEWEST_HOURS if where is None else _FEWEST_MATCHING)]
         worst: list[pd.Period] = []
         for period in average.abs().sort_values(ascending=False).index:
             if all(abs((period - other).n) > 1 for other in worst) and len(worst) < count:
@@ -362,7 +371,7 @@ class _Explainer(Conversation):
             if names else f"Nothing here clearly goes with {target}.",
             detail=f"On {_span(table.held_back)}, which the agent never saw, the typical miss is {self._miss(overall.after)}, "
             f"against {self._miss(overall.before)} from {_ALONE[self._table.every]}.",
-            claims=claims, left_out=[self._label(c) for c in self._left_out], experiments=self._experiments, odd_periods=self._odd,
+            claims=claims, left_out=[self._label(c) for c in self._left_out], experiments=self._experiments, odd_periods=self._odd, gaps=self._gaps,
             kept=len(kept) + sum(c in self._made for c in spec.columns),
             explored=_span(table.explored), held_back=_span(table.held_back),
             explanation=self._explanation, would_disprove=self._would_disprove,

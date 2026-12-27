@@ -77,13 +77,22 @@ class Condition:
     high: float
 
 
+def with_column(table: Table, name: str, values: np.ndarray, definition: str) -> Table:
+    """The table with a yes or no column that an agent made."""
+    label = f"“{name.replace('_', ' ')}”"
+    column = Column(label, "", definition, f"when it is {label}", f"when it is not {label}")
+    return Table(table.frame.assign(**{name: values}), {**table.columns, name: column}, table.every)
+
+
 class _Explorer(_Explainer):
     prompt_version = 1
+    #: Its chance of being fooled by its own ideas, how many it gets, and turns of any kind.
+    share, most_tries, most_turns = _SHARE, MOST_TRIES, MOST_TURNS
 
-    def __init__(self, table: Table, target: str, limit: float, model: Model) -> None:
-        super().__init__(table, target, limit, model, "free", _PROMPT.format(
+    def __init__(self, table: Table, target: str, limit: float, model: Model, chooser: str = "free", prompt: str = _PROMPT) -> None:
+        super().__init__(table, target, limit, model, chooser, prompt.format(
             every=table.every, period="day" if table.every == "hour" else "year",
-            stretches=_STRETCHES[table.every], tries=MOST_TRIES,
+            stretches=_STRETCHES[table.every], tries=self.most_tries,
         ))
         self._searched: list[Spec] = []
         self._tried_by_code = 0
@@ -97,11 +106,18 @@ class _Explorer(_Explainer):
     def _investigate(self, reached: bool) -> Iterator[Event]:
         if not reached:
             return
+        yield from self._loop()
+        self._explain_what_is_kept()
+        yield from self._ask_what_happened()
+
+    def _loop(self) -> Iterator[Event]:
         self.tell({"what_columns_look_like": self._ranges()})
-        for _ in range(MOST_TURNS):
+        for _ in range(self.most_turns):
+            if self._must_stop():
+                return
             before, self._usable = self._spec, False
             for event in self.require(self._tools(), self._act):
-                if event.ok and event.why and event.result.get("kept"):
+                if event.ok and event.why and event.result.get("kept") and event.tool != "search":
                     self._reasons[event.result["change"]] = event.why
                 yield event
             if self._stopped or not self._usable:
@@ -111,15 +127,20 @@ class _Explorer(_Explainer):
                 self._to_show = None
             if self._spec != before:
                 yield self._look()
+
+    def _must_stop(self) -> bool:
+        return False
+
+    def _explain_what_is_kept(self) -> None:
+        """What each result means is why the agent tried it, which it said before it saw the result."""
         for name in (c for c in self._made if c in self._spec.columns):
             self._meanings[self._headline(name)] = self._reasons.get(self._new_column(name), "")
         for change in self._spec.changes:
             self._meanings[f"{_start(self._describe(change))}."] = self._reasons.get(self._describe(change), "")
-        yield from self._ask_what_happened()
 
     def _tools(self) -> list[dict[str, Any]]:
         tools = [self._look_tool()]
-        if self._own_tries < MOST_TRIES:
+        if self._own_tries < self.most_tries:
             tools.append(self._column_tool())
             if self._spec.columns:
                 tools += _experiment_tools(self._spec.columns, self._table.every)
@@ -154,10 +175,10 @@ class _Explorer(_Explainer):
 
     def _bar(self) -> float:
         """The k-th idea must pass a bar k times as strict as the first. All of them add up to the share."""
-        return _SHARE / ((self._own_tries + 1) * sum(1 / k for k in range(1, MOST_TRIES + 1)))
+        return self.share / ((self._own_tries + 1) * sum(1 / k for k in range(1, self.most_tries + 1)))
 
     def _counted(self, summary: str, result: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        return f"{summary} That was try {self._own_tries} of {MOST_TRIES}.", result
+        return f"{summary} That was try {self._own_tries} of {self.most_tries}.", result
 
     # --- what the agent can do -----------------------------------------------------------
 
@@ -221,12 +242,7 @@ class _Explorer(_Explainer):
                 raise ToolError(f"That is the same as {other}.")
 
         definition = (" or " if any_of else " and ").join(self._in_words(c) for c in conditions)
-        label = f"“{name.replace('_', ' ')}”"
-        self._table = Table(
-            frame.assign(**{name: values}),
-            {**self._table.columns, name: Column(label, "", definition, f"when it is {label}", f"when it is not {label}")},
-            self._table.every,
-        )
+        self._table = with_column(self._table, name, values, definition)
         self._regression = self._regression.on(self._table.frame)
         self._made[name] = definition
         changed = replace(self._spec, columns=(*self._spec.columns, name))
@@ -242,7 +258,7 @@ class _Explorer(_Explainer):
             f" Until now those rows were {self._amount(average)} {'higher' if average > 0 else 'lower'} than expected, on average."
         )
         summary, result = self._counted(
-            f"{outcome}{where}", {"kept": kept, "change": self._new_column(name)},
+            f"{outcome}{where}", {"kept": kept, "change": self._new_column(name), "p": verdict.p},
         )
         if not kept:
             summary += f" {name} is not in the regression, but you can still use it to make another column."
@@ -295,6 +311,8 @@ class _Explorer(_Explainer):
             }[on]
             return name(low) if low == high else f"{name(low)} to {name(high)}"
         column = self._table.columns[on]
+        if on in self._made and low == high:
+            return f"({self._made[on]})" if low == 1 else f"not ({self._made[on]})"
         if column.yes and low == high:
             return column.yes if low == 1 else column.no
         return f"{column.label} from {low:g} to {high:g} {column.unit}".strip()
@@ -326,6 +344,14 @@ class _Explorer(_Explainer):
                         "why": text("What you want to find out."),
                         "when": text("The date, like 2011-02-28." if hourly else "The year, like 1975.")})
 
+    def _conditions_schema(self) -> dict[str, Any]:
+        return {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+            "type": "object", "additionalProperties": False, "required": ["on", "from", "to"],
+            "properties": {
+                "on": {"type": "string", "enum": [*_TIMES[self._table.every], *self._usable_columns()]},
+                "from": {"type": "number"}, "to": {"type": "number"},
+            }}}
+
     def _column_tool(self) -> dict[str, Any]:
         times = "month is 1 to 12" + (
             ", hour is 0 to 23, weekday is 1 (Monday) to 7 (Sunday)" if self._table.every == "hour" else "")
@@ -335,12 +361,7 @@ class _Explorer(_Explainer):
             "You can use columns you made before.", {
                 "why": text("What in the real world this stands for, and what you expect it to do."),
                 "name": text("A short name for it, in letters only, that reads well after “when it is”."),
-                "conditions": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
-                    "type": "object", "additionalProperties": False, "required": ["on", "from", "to"],
-                    "properties": {
-                        "on": {"type": "string", "enum": [*_TIMES[self._table.every], *self._usable_columns()]},
-                        "from": {"type": "number"}, "to": {"type": "number"},
-                    }}},
+                "conditions": self._conditions_schema(),
                 "match": {"type": "string", "enum": ["all", "any"]},
             })
 

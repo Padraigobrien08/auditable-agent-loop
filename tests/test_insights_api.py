@@ -84,3 +84,10 @@ def test_a_full_search_finds_nothing_more_in_climate(client, monkeypatch):
     answer = json.loads(app.post(f"{EXPLAIN}?mode=code").text.splitlines()[-1])["explanation"]
     assert (answer["experiments"], answer["kept"], len(answer["odd_periods"])) == (74, 0, 6)
     assert app.post(f"{EXPLAIN}?mode=nobody").status_code == 422
+
+
+def test_a_team_can_be_asked_for(client, monkeypatch):
+    monkeypatch.setattr(analyst_service, "openai_model", lambda settings: Agent([call("stop")] * 40, results=()))
+    app = client(analyst_live_enabled=True, analyst_max_cost_usd=0.15, analyst_daily_cost_usd=1.0)
+    events = [json.loads(line) for line in app.post(f"{EXPLAIN}?mode=team").text.splitlines()]
+    assert events[-1]["kind"] == "explanation" and {"lead", "a1", "a2"} <= {e["investigator"] for e in events}

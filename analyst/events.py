@@ -111,6 +111,8 @@ class Explanation(_Record):
     detail: str
     claims: list[Claim] = []
     odd_periods: list[OddPeriod] = []
+    #: What is missing because an investigator failed or ran out of time.
+    gaps: list[str] = []
     #: Columns the agent judged to be results of the target, which the regression therefore leaves out.
     left_out: list[str] = []
     experiments: int = 0
@@ -141,4 +143,4 @@ class Event(_Record):
     finding: Finding | None = None
     report: Report | None = None
     explanation: Explanation | None = None
-    cost_usd: float = Field(default=0.0, description="Total spent so far by this investigator.")
+    cost_usd: float = Field(default=0.0, description="Total spent so far, by the whole team if there is one.")

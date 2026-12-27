@@ -12,13 +12,14 @@ from typing import Literal
 
 import pandas as pd
 
-from analyst import Budget, Column, Event, Model, Table, explain, explore, find_insights
+from analyst import Budget, Column, Event, Model, Table, explain, explore, explore_as_team, find_insights
 from backend.config.settings import Settings
 from backend.services import analyst_service
 from backend.services.what_if_service import DATASETS, DatasetNotFound
 
-#: Who decides what is tried: the agent, freely; code, which tries everything; or the agent, from a short list.
-Mode = Literal["free", "code", "agent"]
+#: Who decides what is tried: one agent, freely; a team of them; code, which tries everything; or one agent, from a
+#: short list.
+Mode = Literal["free", "team", "code", "agent"]
 
 _CLIMATE = {
     "temperature": Column("global temperature", "°C", "Global land and sea temperature against the 1951 to 1980 average"),
@@ -68,6 +69,8 @@ def start_explaining(slug: str, target: str, mode: Mode, settings: Settings) -> 
 
     def run(model: Model, limit: float) -> Iterator[Event]:
         budget = Budget(max_cost_usd=limit)
+        if mode == "team":
+            return explore_as_team(table, target, budget, model)
         return explore(table, target, budget, model) if mode == "free" else explain(table, target, budget, model, mode)
 
     return analyst_service.run_live(f"explain {target}", settings, run)

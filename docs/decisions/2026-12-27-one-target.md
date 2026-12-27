@@ -40,6 +40,34 @@ would be harder to read, and hidden tries harder to count. It is the next step i
 **When this is wrong:** if the model wanders or stops at once. Then the fixed versions below, kept as
 `?mode=code` and `?mode=agent`, are better, and a study should say which.
 
+## The team, `?mode=team`
+
+Built 2026-12-27 in `analyst/team.py`, because five copies of one agent all did the same thing (F45). It has run
+only with scripted agents, and the page does not show it properly yet.
+
+1. The lead says which columns are results. Code runs its search once, for everyone.
+2. The lead gives up to three investigators different questions. They work at the same time.
+3. Code tests what they found again, together. The lead may ask for one more round, then sums up.
+
+**What makes it dependable**, each with a test that breaks something on purpose:
+
+- Investigators share nothing: each has its own conversation and its own copy of the table and results.
+- Money and the chance of being fooled are divided before anyone starts, so finishing order changes nothing.
+- Findings are sent as they are proven. A crash loses only later work, and the answer names the question left open.
+- After two minutes the lead goes on without the late ones, and counts all their money as spent.
+- If the lead gives no usable jobs, code gives its usual ones. If the model is down, code's search still answers.
+- Investigators are not shown the worst days, which drew all five to the same one. They can ask for the worst days of
+  a kind, such as rainy ones.
+
+**Alternative not taken:** agents talking to each other in one conversation. More flexible, but it costs more, is hard
+to replay, and tends to make them agree. An agent framework was not used either: the hard parts here are the shared
+bar and the retest, which a framework would not provide.
+
+**When this is wrong:** if the questions depend heavily on each other, or one agent does as well for less.
+
+**Known limits:** a thread that hangs cannot be ended, only left behind. If a visitor leaves, up to one call an agent
+may finish and go uncounted. A run lives in one server process, and a restart loses it.
+
 ## How the fixed versions work
 
 1. **Pick a target column.** For now it is bike rides or global temperature.

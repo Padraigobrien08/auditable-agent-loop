@@ -74,7 +74,7 @@ def test_times_can_wrap_and_made_columns_can_be_built_on():
         _column("late", ("hour", 22, 4)), _column("late_and_dry", ("late", 1, 1), ("wet", 0, 0)), STOP,
     ])
     made = [e for e in events if e.tool == "make_column"]
-    assert [e.result["change"].split(": ")[1] for e in made] == ["10 pm to 4 am", "when it is “late” and when dry"]
+    assert [e.result["change"].split(": ")[1] for e in made] == ["10 pm to 4 am", "(10 pm to 4 am) and when dry"]
     # The hour is already in the regression, so a column that says only that adds nothing.
     assert not made[0].result["kept"] and "you can still use it" in made[0].summary
 

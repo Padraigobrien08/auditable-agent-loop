@@ -23,7 +23,7 @@ def explain_column(dataset: str, target: str, mode: Mode = "free") -> StreamingR
     """
     What goes with one column. Streams one JSON event per line, as each step finishes.
 
-    ``mode`` is who decides what is tried: the agent, freely; code, which tries everything; or the agent,
-    picking four from a short list.
+    ``mode`` is who decides what is tried: one agent, freely; a team of them; code, which tries
+    everything; or one agent, picking four from a short list.
     """
     return stream_events(f"{dataset}/{target}", lambda: start_explaining(dataset, target, mode, get_settings()))

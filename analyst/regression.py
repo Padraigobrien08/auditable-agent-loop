@@ -186,9 +186,10 @@ class Regression:
         return all(self.compare(after.without(c), after).better for c in (change.column, change.by) if c in spec.columns)
 
     def on(self, frame: pd.DataFrame) -> Regression:
-        """The same regression with new columns in the table. What is already worked out is kept."""
+        """The same regression with new columns in the table. What is already worked out is copied, not shared:
+        two agents may give different columns the same name."""
         new = Regression(frame, self.target, self.explored, self.every)
-        new._known_fits, new._known_predictions = self._known_fits, self._known_predictions
+        new._known_fits, new._known_predictions = dict(self._known_fits), dict(self._known_predictions)
         return new
 
     def best(self, spec: Spec, allowed: float = 0.05) -> tuple[int, list[tuple[Change, Verdict]]]:

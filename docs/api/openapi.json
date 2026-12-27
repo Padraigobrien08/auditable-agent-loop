@@ -7694,7 +7694,7 @@
     },
     "/v1/insights/{dataset}/explain/{target}": {
       "post": {
-        "description": "What goes with one column. Streams one JSON event per line, as each step finishes.\n\n``mode`` is who decides what is tried: the agent, freely; code, which tries everything; or the agent,\npicking four from a short list.",
+        "description": "What goes with one column. Streams one JSON event per line, as each step finishes.\n\n``mode`` is who decides what is tried: one agent, freely; a team of them; code, which tries\neverything; or one agent, picking four from a short list.",
         "operationId": "explain_column_v1_insights__dataset__explain__target__post",
         "parameters": [
           {
@@ -7723,6 +7723,7 @@
               "default": "free",
               "enum": [
                 "free",
+                "team",
                 "code",
                 "agent"
               ],
