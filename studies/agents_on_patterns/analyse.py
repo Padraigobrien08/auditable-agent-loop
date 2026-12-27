@@ -24,7 +24,9 @@ _RESAMPLES = 10_000
 
 def load(folder: Path) -> pd.DataFrame:
     rows = [json.loads(line) for f in sorted(folder.glob("*.jsonl")) for line in f.read_text("utf-8").splitlines()]
-    return pd.DataFrame(rows)
+    table = pd.DataFrame(rows)
+    # If the limit stopped the study early, only complete sets of the five kinds count.
+    return table[table.groupby(["who", "seed"])["world"].transform("nunique") == len(KINDS)]
 
 
 def difference(rows: pd.DataFrame, who: str, baseline: str) -> tuple[float, float, float]:

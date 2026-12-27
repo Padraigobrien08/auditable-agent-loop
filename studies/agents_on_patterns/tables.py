@@ -74,7 +74,7 @@ KINDS: dict[str, Kind] = {
             ("fertiliser_used", "grain_exports", "crop_yield"), ("concerts_held", "bar_takings", "concert_visitors"),
         ),
         study=(
-            ("ad_spend", "shop_sales", "shop_visits"), ("rainfall", "hydro_power_output", "reservoir_level"),
+            ("lightning_strikes", "fire_damage_claims", "wildfires"), ("rainfall", "hydro_power_output", "reservoir_level"),
             ("staff_training_hours", "units_per_worker", "staff_skill_score"),
             ("mosquito_numbers", "malaria_medicine_sales", "malaria_cases"),
         ),

@@ -287,10 +287,11 @@ that allows for everything. Often the reason was sound and the label was not. Of
 "temperature could be a common cause of both", and marked cold drink sales as the common cause. With names
 hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
 - **Change**: the agent now says which way cause runs between the column and each of the pair. Code works out
-  the label from that. Not yet tried with a real model.
-- **Source**: `data/evaluation/agents_on_patterns/practice-models/`
-- **Do not claim**: that wording explains every wrong label. That is our reading of the reasons, and the
-  next practice tests it. Ten tables with names shown are far too few to compare scores.
+  the label from that. On the same 20 tables wrongly blamed columns fell from 13 to 4 of 70, and 8 of 8 true
+  common causes were caught. The tables right stayed at 7 of 10, level with the rule.
+- **Source**: `data/evaluation/agents_on_patterns/practice-models/` and `practice-models-2/`
+- **Do not claim**: that the new question is better in general. It was written after reading these tables,
+  and run on the same ones. Ten tables with names shown are far too few to compare scores.
 - **For the write-up**: ask a model for simple facts and let code combine them. Read the reasons before
   deciding that a model cannot do something.
 
@@ -304,6 +305,7 @@ hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
 | 2 | Padraig: none recorded before the run | |
 | 3 | Claude: asked directly, the agent beats code only by at least 20 points. With names hidden it guesses too often, instead of saying it cannot tell | First half right (+27.5). Second half mostly wrong: it said it could not tell for 58 of 80 columns |
 | 3 | Padraig: none recorded before the run | |
+| 4 | Claude, after 40 practice runs: the agents score within 5 points of allowing for everything, so rule 1 fails. With names hidden they score near 50, so names matter | |
 
 ## Cost so far
 
@@ -319,7 +321,8 @@ hidden they blamed nothing: 0 of 8 caught, 0 wrongly blamed.
 | Insights, first runs | 5 | $0.04 |
 | Insights, one agent a pattern | 5 | $0.07 |
 | Study 4, first practice | 20 | $0.22 |
-| **Total** | **930** | **$6.24** (from unrounded figures) |
+| Study 4, second practice | 20 | $0.24 |
+| **Total** | **950** | **$6.48** (from unrounded figures) |
 
 ## For the write-up
 

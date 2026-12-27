@@ -1,6 +1,6 @@
 # Study 4: are the agents worth having?
 
-Status: **draft**. Tried with a real model in practice only. The design is not frozen.
+Status: **design frozen 2026-12-27**, before any study table was made. Not run yet.
 
 **Question**: code finds the patterns. Does an agent looking at each one make the list of insights more
 correct, compared with rules that need no AI?
@@ -15,7 +15,7 @@ these cases look alike, most of all when effects happen within the month.
 | real | one causes the other | keep | flu cases, flu medicine sales |
 | common_cause | the third causes both | **drop** | ice cream sales, outdoor pool visits (temperature) |
 | common_cause_and_real | both of the above | keep | beach visits, ice cream sales (temperature) |
-| step_in_between | one acts through the third | keep | ad spend, shop sales (shop visits) |
+| step_in_between | one acts through the third | keep | lightning strikes, fire damage claims (wildfires) |
 | result | both cause the third | keep | web visits, online orders (website server load) |
 
 Eight stories for common_cause and four for each other kind, half with delays of one to three months.
@@ -60,7 +60,20 @@ and the ideal keeps out all 8. The table above is after that change.
 right and the label wrong, so the question was changed (prompt version 4, F29 in `studies/FINDINGS.md`). The
 tables, the scoring and the rules were left as they were.
 
-## Proposed design, not frozen
+**Second, the same 20, $0.24** (prompt version 4), in `practice-models-2/`. With names shown:
+
+| | First | Second |
+|---|---|---|
+| Common causes caught, of 8 | 7 | 8 |
+| Other columns wrongly blamed, of 70 | 13 | 4 |
+| Tables right, of 10 (the rival: 7) | 7 | 7 |
+
+With names hidden the agents blamed nothing either time. In the second practice one agent said that more
+passengers lead to more flights, which is a fair answer our key marks wrong. So one study story with the
+same doubt, ad spend and shop sales, was replaced: strong sales can raise ad spend. The agents were not
+changed again.
+
+## Design
 
 - **Tables**: 48 of each kind, 240 in total, seeds 1000 to 1047. By simulation from the practice tables,
   if the agents judge 9 tables in 10 like the ideal, rule 1 passes 78% of the time. With 32 it is 58%.
@@ -72,7 +85,7 @@ tables, the scoring and the rules were left as they were.
 - **Also reported, with no rule**: same month and with delays apart, and what the agents said of the third
   column.
 - **Failed runs**, where an agent never concluded, are tried up to three times, then scored as they stand.
-- **Estimated cost**: about $3.50 for 320 runs, at the $0.011 a run seen in practice. If a limit stops it early, only complete sets of five kinds count.
+- **Estimated cost**: about $3.80 for 320 runs, at the $0.012 a run seen in practice. If a limit stops it early, only complete sets of five kinds count.
 
 ## Limits
 

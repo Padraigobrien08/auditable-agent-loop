@@ -96,6 +96,8 @@ def test_the_rule_compares_the_same_tables(tmp_path, wins, above_zero):
         {"seed": s, "world": kind, "who": who, "false_links": 0, "right": who == NAMED and s < wins}
         for kind in KINDS for s in range(16) for who in (NAMED, RIVAL)
     ]
+    rows.append({"seed": 99, "world": "real", "who": NAMED, "false_links": 0, "right": True})  # Not a full set.
     (tmp_path / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert 99 not in set(load(tmp_path)["seed"])
     gap, low, _ = difference(load(tmp_path), NAMED, RIVAL)
     assert gap == pytest.approx(50 * wins / 16) and (low > 0) == above_zero
