@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 
 import numpy as np
@@ -12,7 +13,7 @@ import pytest
 from analyst import Budget, Column, Table, explain
 from analyst.investigator import ModelTurn, ModelUnavailable
 from analyst.patterns import IdeaError
-from analyst.regression import TIME_OF_YEAR, Change, Regression, Spec
+from analyst.regression import HOUR_OF_DAY, TIME_OF_YEAR, Change, Regression, Spec
 from tests.analyst.scripted import call
 
 
@@ -67,8 +68,8 @@ WRONG = call("curve", column="chess")
 ALSO_WRONG = call("together", column="heat", by="chess")
 
 
-def _run(agent, budget: Budget | None = None):
-    events = list(explain(_table(), "sales", budget or Budget(), agent))
+def _run(agent, budget: Budget | None = None, table: Table | None = None):
+    events = list(explain(table or _table(), "sales", budget or Budget(), agent))
     assert [e.seq for e in events] == list(range(1, len(events) + 1))
     return events, events[-1].explanation
 
@@ -89,7 +90,7 @@ def test_real_changes_are_kept_lucky_ones_are_not_and_what_is_left_holds_up():
 def test_the_size_is_given_for_each_group_when_they_differ():
     _, answer = _run(Agent([SPLIT, DELAY, WRONG, ALSO_WRONG]))
     heat = next(c for c in answer.claims if c.headline.startswith("When heat"))
-    sizes = [float(w) for w in heat.detail.split(" On ")[0].split() if w.replace(".", "").isdigit()]
+    sizes = [float(n) for n in re.findall(r"[+−]([\d.]+)", heat.detail)]
     # About 1.0 in the cool months and 0.2 in the rest.
     assert sizes[1] == pytest.approx(1.0, abs=0.15) and sizes[2] == pytest.approx(0.2, abs=0.15)
     assert "from November to April" in heat.detail
@@ -156,3 +157,50 @@ def test_everything_can_be_left_out():
 def test_an_unknown_target_is_refused():
     with pytest.raises(IdeaError, match="no column called profit"):
         next(explain(_table(), "profit", Budget(), Agent()))
+
+
+@lru_cache
+def _hours() -> Table:
+    """Working days bring sales at 8 am and cost them at noon. Rain cuts them, and only on working days."""
+    rng = np.random.default_rng(5)
+    index = pd.date_range("2020-01-01", periods=24 * 300, freq="h")
+    workday, wet = (index.dayofweek < 5).astype(int), (rng.random(300) < 0.2).astype(int).repeat(24)
+    sales = 1000 + 5 * rng.normal(size=len(index)) + 200 * workday * (index.hour == 8) - 300 * workday * (index.hour == 12)
+    frame = pd.DataFrame({"sales": sales - 40 * wet * workday, "workday": workday, "wet": wet}).astype(float)
+    frame.index = index.strftime("%Y-%m-%d %H:%M")
+    frame.iloc[100:103] = np.nan
+    return Table(frame, {
+        "sales": Column("the number of sales", "sales", ""), "workday": Column("working days", "", "", "on working days", "on other days"),
+        "wet": Column("rain", "", "", "in rain", "when dry"),
+    }, "hour")
+
+
+def test_an_effect_can_differ_by_hour_of_the_day():
+    plays = [call("split", column="workday", by=HOUR_OF_DAY), call("split", column="wet", by="workday"),
+             call("delay", column="wet", hours=5), call("delay", column="workday", hours=1)]
+    agent = Agent(plays, results=())
+    events, answer = _run(agent, table=_hours())
+    kept = [e.result["change"] for e in events if e.result.get("kept")]
+    assert kept == ["the effect of working days depends on the hour of day", "the effect of rain differs on working days and on other days"]
+    assert (answer.explored, answer.held_back) == ("1 January 2020 to 18 July 2020", "19 July 2020 to 26 October 2020")
+    details = {c.headline: c.detail for c in answer.claims if c.status == "held_up"}
+    workday = next(d for h, d in details.items() if h == "On working days, the number of sales tends to be higher at some hours and lower at others.")
+    # The two hours planted, less the 40 that rain costs on a fifth of days.
+    best, worst = re.search(r"\+(\d+) sales at 8 am and −(\d+) sales at noon", workday).groups()
+    assert int(best) == pytest.approx(190, abs=15) and int(worst) == pytest.approx(310, abs=15)
+    assert re.search(r"−(39|40|41) sales on working days", details["In rain, the number of sales tends to be lower."])
+    # Hours, weeks and days, never months or years.
+    told = json.loads(agent.told[-1])[0]["content"]
+    assert "one row for every hour" in told and "predicts weeks left out" in told
+
+
+def test_a_split_by_the_wrong_kind_of_time_is_refused():
+    plays = [call("split", column="workday", by=TIME_OF_YEAR), *(call("delay", column="wet", hours=n) for n in (1, 2, 3, 4))]
+    events, _ = _run(Agent(plays, results=()), table=_hours())
+    assert [e.summary for e in events if not e.ok] == ["by must be hour_of_day or a column."]
+
+
+def test_large_sizes_are_written_out():
+    from analyst.explain import _figures
+
+    assert [_figures(n, 2) for n in (0.1234, 7.26, 373.4, 12345.0)] == ["0.12", "7.3", "370", "12,000"]

@@ -344,6 +344,21 @@ hour on working days and 67 on other days. At noon it is 130 and 194. A daily to
 - **Do not claim**: exact chances for the hourly rows. The test looks 24 rows back, which is only a day.
 - **For the write-up**: averaging can hide the very thing you are looking for.
 
+### F36. Two faults in our own bike check, and what changed
+*Corrects F35, 2026-12-27.* The check for F35 had two faults. Splitting an effect by working day did nothing,
+because most days are working days and so every row fell in one group. And it treated hours as alike for only
+one day. With both fixed, 11 of 79 first experiments pass for all rides, and the best is the same one, from 90
+to 73. Later steps pass fewer: 6, 6 and 4, where F35's check had 16, 15 and 5. The daily check had the first
+fault too, and was not repeated.
+- **Source**: `data/evaluation/explain/2026-12-27-bike-check/total-corrected.txt`
+- **Repeat**: `python3 -m studies.supporting.anything_to_find_in_bikes`
+- **For the write-up**: a test that can never pass looks just like a test that found nothing.
+
+### F37. The data's own readme had the temperature wrong
+*Checked against a weather record, 2026-12-27.* The readme and the web page of the bike data give different
+formulas. Over 2011 the web page's is typically 1.9 °C from an independent record, and the readme's 6.2 °C.
+- **Source**: `demo/datasets/bikes.md`
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |

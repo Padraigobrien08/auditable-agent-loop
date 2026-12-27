@@ -4,7 +4,7 @@ import { columnLabel, type Claim, type Explanation, type InvestigationEvent } fr
 import { useLiveRun } from "@/lib/use-live-run";
 
 const GROUPS: { status: Claim["status"]; title: string }[] = [
-  { status: "held_up", title: "Held up on years the agent never saw" },
+  { status: "held_up", title: "Held up on a later period the agent never saw" },
   { status: "could_not_check", title: "Couldn’t be checked" },
   { status: "did_not_hold", title: "Didn’t hold up" },
   { status: "no_clear_sign", title: "No clear sign it matters" },
@@ -63,7 +63,7 @@ function Step({ step }: Readonly<{ step: InvestigationEvent }>) {
         <details className="mt-2 text-[13px]">
           <summary className="cursor-pointer underline underline-offset-4">What it says and where it misses</summary>
           <Lines heading="It says" lines={(step.result.says ?? []) as string[]} />
-          <Lines heading="Worst years" lines={(step.result.worst_periods ?? []) as string[]} />
+          <Lines heading="Biggest misses" lines={(step.result.worst_periods ?? []) as string[]} />
         </details>
       ) : null}
     </li>

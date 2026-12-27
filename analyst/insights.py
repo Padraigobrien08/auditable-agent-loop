@@ -25,6 +25,7 @@ from .conversation import Conversation, text, tool
 from .events import Event, Insight, Report
 from .investigator import Budget, Model, ModelUnavailable
 from .patterns import IdeaError, Test, link, order, season, swing, trend
+from .regression import Every
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
@@ -59,18 +60,23 @@ class Column:
     label: str
     unit: str
     about: str
+    #: For a column that is 1 or 0, how each reads in a sentence, such as "on working days".
+    yes: str = ""
+    no: str = ""
 
 
 @dataclass(frozen=True)
 class Table:
-    """One row a month, indexed by month."""
+    """One row a month, or an hour, indexed by when. Hours with nothing recorded are blank rows."""
 
     frame: pd.DataFrame
     columns: Mapping[str, Column]
+    every: Every = "month"
 
     @property
     def _explored_rows(self) -> int:
-        return len(self.frame) - round(len(self.frame) * _HELD_BACK_SHARE)
+        rows = len(self.frame) - round(len(self.frame) * _HELD_BACK_SHARE)
+        return rows - rows % 24 if self.every == "hour" else rows
 
     @property
     def explored(self) -> pd.DataFrame:
@@ -467,7 +473,13 @@ def _start(label: str) -> str:
 
 
 def _span(frame: pd.DataFrame) -> str:
-    return f"{str(frame.index[0])[:4]} to {str(frame.index[-1])[:4]}"
+    """In years, or in days if the rows are hours."""
+    first, last = str(frame.index[0]), str(frame.index[-1])
+    return f"{_day(first)} to {_day(last)}" if len(first) > len("1960-01") else f"{first[:4]} to {last[:4]}"
+
+
+def _day(when: str) -> str:
+    return f"{pd.Timestamp(when):%-d %B %Y}"
 
 
 # --- what the agents are asked ----------------------------------------------------------

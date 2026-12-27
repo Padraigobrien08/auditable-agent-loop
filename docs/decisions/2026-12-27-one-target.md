@@ -17,7 +17,7 @@ each worked alone on a link. A single target needs far fewer judgements.
 
 ## How it works
 
-1. **Pick a target column.** For now it is global temperature.
+1. **Pick a target column.** For now it is bike rides or global temperature.
 2. **The agent says of each other column whether it could be a result of the target.** Results are left out,
    because they make a regression look good and mean nothing.
 3. **Code fits a plain regression** on the rest, and shows where it misses.
@@ -40,6 +40,7 @@ rows, because leaving years out and holding a third back both use them up.
 1. A few real runs, to see what the agent picks. *Done 2026-12-27:* nothing was kept, and there was almost
    nothing to find (F33, F34).
 2. A second dataset where effects are known to differ between rows. *Checked 2026-12-27:* hourly bike rides
-   in Washington DC have plenty to find (F35). The loop handles only monthly data so far.
+   in Washington DC have plenty to find (F35, F36). *Built 2026-12-27:* the loop handles hourly rows, an effect
+   can differ by hour of the day, and bikes are the first example at `/explain`. Not yet run with a real model.
 3. A study: does the agent choose better experiments than a script that tries them all?
 4. The target from a person's question, and several agents trying different next steps side by side.

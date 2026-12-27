@@ -67,7 +67,7 @@ def _correlation(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a[both], b[both])[0, 1])
 
 
-def _independentmonths(x: np.ndarray, y: np.ndarray) -> float:
+def _independent_months(x: np.ndarray, y: np.ndarray) -> float:
     """Fewer than the rows when both columns stay high, or low, for months at a time."""
     both = ~np.isnan(x) & ~np.isnan(y)
     n, longest = int(both.sum()), len(x) // 4
@@ -109,7 +109,7 @@ def link(table: pd.DataFrame, first: str, second: str, delay: int, allowing_for:
     if min((~np.isnan(x)).sum(), (~np.isnan(y)).sum()) < _FEWEST_MONTHS:
         raise IdeaError("Too few months have a value for every column.")
     seen = _correlation(x, y)
-    freedom = max(1.0, _independentmonths(x, y) - 2)
+    freedom = max(1.0, _independent_months(x, y) - 2)
     p = _two_sided(seen * math.sqrt(freedom / (1 - seen**2)), round(freedom))
     return Test("yes" if p < 0.05 else "no", p, seen * float(np.nanstd(y)))
 
@@ -134,15 +134,15 @@ def order(table: pd.DataFrame, first: str, second: str) -> Test:
     return Test("yes" if p < 0.05 and size > 0 else "no", p, size)
 
 
-def average(values: np.ndarray) -> tuple[float, float]:
-    """The average of months that are alike, and the chance of one this far from zero by luck.
+def average(values: np.ndarray, alike_for: int = _ALIKE_FOR) -> tuple[float, float]:
+    """The average of rows that are alike for up to ``alike_for`` rows, and the chance of one this far from zero by luck.
 
-    Uses Newey and West's error, which counts a run of similar months as less than that many.
+    Uses Newey and West's error, which counts a run of similar rows as less than that many.
     """
     middle = values - values.mean()
     spread = float(middle @ middle) / len(values)
-    for k in range(1, _ALIKE_FOR):
-        spread += 2 * (1 - k / _ALIKE_FOR) * float(middle[k:] @ middle[:-k]) / len(values)
+    for k in range(1, alike_for):
+        spread += 2 * (1 - k / alike_for) * float(middle[k:] @ middle[:-k]) / len(values)
     error = math.sqrt(max(spread, 1e-12) / len(values))
     return float(values.mean()), _two_sided(float(values.mean()) / error, len(values) - 1)
 

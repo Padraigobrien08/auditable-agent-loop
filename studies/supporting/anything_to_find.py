@@ -11,18 +11,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from analyst.regression import LONGEST_DELAY, TIME_OF_YEAR, Change, Regression, Spec
+from analyst.regression import LONGEST_DELAY, TIME, Change, Every, Regression, Spec
 
 _DATA = Path(__file__).parents[2] / "demo" / "datasets" / "climate.csv"
 _EXPLORED = 528
 
 
-def every_change(columns: tuple[str, ...]) -> Iterator[Change]:
+def every_change(columns: tuple[str, ...], every: Every = "month") -> Iterator[Change]:
     for i, column in enumerate(columns):
         yield from (Change("delay", column, delay=d) for d in range(1, LONGEST_DELAY + 1))
         yield Change("curve", column)
         yield from (Change("together", column, by) for by in columns[i + 1 :])
-        yield from (Change("split", column, by) for by in (TIME_OF_YEAR, *columns) if by != column)
+        yield from (Change("split", column, by) for by in (TIME[every], *columns) if by != column)
 
 
 def main() -> None:

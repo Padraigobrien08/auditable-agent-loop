@@ -1,7 +1,7 @@
 """
-The table the analyst looks through for patterns: for now, one bundled set of public climate records.
+The bundled public tables the analyst looks through: climate by the month, and bike rides by the hour.
 
-Where each column comes from is in ``demo/datasets/climate.md``.
+Where each column comes from is in ``demo/datasets/climate.md`` and ``bikes.md``.
 """
 
 from __future__ import annotations
@@ -25,13 +25,31 @@ _CLIMATE = {
 }
 
 
-@lru_cache(maxsize=1)
-def _climate() -> Table:
-    return Table(pd.read_csv(DATASETS / "climate.csv", index_col="month"), _CLIMATE)
+_BIKES = {
+    "rides": Column("the number of bike rides", "rides", "Bikes rented in Washington DC's public bike scheme in the hour"),
+    "temperature": Column("temperature", "°C", "Air temperature in Washington DC"),
+    "humidity": Column("humidity", "%", "Relative humidity in Washington DC"),
+    "wind": Column("wind speed", "km/h", "Wind speed in Washington DC"),
+    "workday": Column("working days", "", "1 if the day is neither a weekend nor a public holiday",
+                      "on working days", "on weekends and holidays"),
+    "wet": Column("rain or snow", "", "1 if there is rain, snow or a thunderstorm", "in rain or snow", "when it is dry"),
+    "days_open": Column("the scheme’s age", "days", "Days since the first day of this record, while the scheme was new and growing"),
+}
+
+
+@lru_cache(maxsize=2)
+def _table(slug: str) -> Table:
+    if slug == "climate":
+        return Table(pd.read_csv(DATASETS / "climate.csv", index_col="month"), _CLIMATE)
+    if slug == "bikes":
+        return Table(pd.read_csv(DATASETS / "bikes.csv", index_col="hour"), _BIKES, "hour")
+    raise DatasetNotFound(slug)
 
 
 def start_search(slug: str, settings: Settings) -> Iterator[Event]:
     """Check everything that can refuse, then return the stream of events."""
+    if slug != "climate":
+        raise DatasetNotFound(slug)  # The search tests monthly patterns.
     table = _table(slug)
     return analyst_service.run_live(
         "insights", settings, lambda model, limit: find_insights(table, Budget(max_cost_usd=limit), model)
@@ -46,9 +64,3 @@ def start_explaining(slug: str, target: str, settings: Settings) -> Iterator[Eve
     return analyst_service.run_live(
         f"explain {target}", settings, lambda model, limit: explain(table, target, Budget(max_cost_usd=limit), model)
     )
-
-
-def _table(slug: str) -> Table:
-    if slug != "climate":
-        raise DatasetNotFound(slug)
-    return _climate()

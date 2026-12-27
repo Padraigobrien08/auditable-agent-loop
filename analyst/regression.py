@@ -1,10 +1,10 @@
 """
 Explains one column from the others with a regression, changed one step at a time.
 
-A change is judged by whether it predicts years left out of the fit better than before (Diebold and
-Mariano's test). A month that is warmer than expected is usually followed by another, so whole blocks of
-years are left out, and both the fit and the test use only what is new in each month's miss (Cochrane
-and Orcutt's method).
+A change is judged by whether it predicts time left out of the fit better than before (Diebold and
+Mariano's test). A month that is warmer than expected is usually followed by another, so whole stretches
+of time are left out, and both the fit and the test use only what is new in each row's miss (Cochrane and
+Orcutt's method). A row is a month or an hour.
 """
 
 from __future__ import annotations
@@ -17,8 +17,13 @@ import pandas as pd
 
 from .patterns import IdeaError, average, months
 
+Every = Literal["month", "hour"]
 LONGEST_DELAY = 12
-TIME_OF_YEAR = "time_of_year"
+#: What else an effect can depend on, besides another column.
+TIME_OF_YEAR, HOUR_OF_DAY = "time_of_year", "hour_of_day"
+TIME: dict[Every, str] = {"month": TIME_OF_YEAR, "hour": HOUR_OF_DAY}
+#: How many rows can be alike by more than the last one. For hours, a week.
+_ALIKE_FOR: dict[Every, int] = {"month": 24, "hour": 168}
 _BLOCKS = 10
 #: The two halves of the year for a split: November to April, and May to October.
 _COOL_MONTHS = (11, 12, 1, 2, 3, 4)
@@ -26,7 +31,7 @@ _COOL_MONTHS = (11, 12, 1, 2, 3, 4)
 
 @dataclass(frozen=True)
 class Change:
-    """One experiment. ``by`` is the other column, or ``TIME_OF_YEAR`` for a split."""
+    """One experiment. ``by`` is the other column, or for a split it can be a time."""
 
     kind: Literal["delay", "curve", "together", "split"]
     column: str
@@ -45,13 +50,15 @@ class Spec:
         return next((c.delay for c in reversed(self.changes) if c.kind == "delay" and c.column == column), 0)
 
     def plus(self, change: Change) -> Spec:
-        unknown = [c for c in (change.column, change.by) if c and c not in self.columns and c != TIME_OF_YEAR]
-        if unknown or change.column == TIME_OF_YEAR:
-            raise IdeaError(f"The regression does not use {unknown[0] if unknown else change.column}.")
+        unknown = [c for c in (change.column, change.by) if c and c not in self.columns]
+        if change.kind == "split" and change.by in TIME.values():
+            unknown.remove(change.by)
+        if unknown:
+            raise IdeaError(f"The regression does not use {unknown[0]}.")
         if change.column == change.by:
             raise IdeaError("Choose two different columns.")
         if change.kind == "delay" and not 0 <= change.delay <= LONGEST_DELAY:
-            raise IdeaError(f"The delay must be from 0 to {LONGEST_DELAY} months.")
+            raise IdeaError(f"The delay must be from 0 to {LONGEST_DELAY}.")
         if change in self.changes or change.kind == "delay" and change.delay == self.delay(change.column):
             raise IdeaError("The regression already has that.")
         return replace(self, changes=(*self.changes, change))
@@ -76,18 +83,28 @@ class Verdict:
 
 @dataclass
 class Regression:
-    """``frame`` holds every month. Only the first ``explored`` rows are ever fitted."""
+    """``frame`` holds every row. Only the first ``explored`` rows are ever fitted."""
 
     frame: pd.DataFrame
     target: str
     explored: int
+    every: Every = "month"
     _centre: pd.Series = field(init=False)
     _spread: pd.Series = field(init=False)
-    _median: pd.Series = field(init=False)
+    _middle: pd.Series = field(init=False)
+    #: Half the change in each column that an effect is given for.
+    _half: pd.Series = field(init=False)
+    _yes_or_no: set[str] = field(init=False)
+    _known_fits: dict[Spec, np.ndarray] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
         early = self.frame.iloc[: self.explored]
-        self._centre, self._spread, self._median = early.mean(), early.std(), early.median()
+        self._centre, self._spread = early.mean(), early.std()
+        # A yes or no column goes all the way from one to the other, and half its rows need not be yes.
+        two, ends = early.nunique() == 2, (early.min() + early.max()) / 2
+        self._yes_or_no = set(early.columns[two])
+        self._middle = early.median().where(~two, ends)
+        self._half = (self._spread / 2).where(~two, (early.max() - early.min()) / 2)
 
     # --- predictions ------------------------------------------------------------------
 
@@ -116,7 +133,7 @@ class Regression:
         both = ~np.isnan(old) & ~np.isnan(new)
         carried = _carried_over(old)
         gains = _new(old, carried) ** 2 - _new(new, carried) ** 2
-        gain, p = average(gains[~np.isnan(gains)])
+        gain, p = average(gains[~np.isnan(gains)], _ALIKE_FOR[self.every])
         old, new = old[both], new[both]
         return Verdict(gain > 0 and p / 2 < 0.05, p / 2 if gain > 0 else 1 - p / 2, _typical(old), _typical(new))
 
@@ -128,20 +145,26 @@ class Regression:
 
     def effect(self, spec: Spec, column: str, where: np.ndarray | None = None) -> float:
         """
-        How much the target changes with a typical swing in ``column``, the others staying as they were.
-
-        Averaged over the explored months, or over those in ``where``.
+        How much the target changes with a typical swing in ``column``, or from no to yes, the others staying
+        as they were. Averaged over the explored rows, or over those in ``where``.
         """
-        beta, half = self._coefficients(spec), self._spread[column] / 2
-        up, down = (self._terms(spec, {column: step}) @ beta for step in (half, -half))
-        gap = (up - down)[: self.explored]
+        gap = self._gap(spec, column)
         return float(np.nanmean(gap if where is None else gap[where[: self.explored]]))
 
+    def by_hour(self, spec: Spec, column: str) -> pd.Series:
+        """The effect at each hour of the day."""
+        return pd.Series(self._gap(spec, column)).groupby(self._hour()[: self.explored]).mean()
+
+    def _gap(self, spec: Spec, column: str) -> np.ndarray:
+        beta, half = self._coefficients(spec), self._half[column]
+        up, down = (self._terms(spec, {column: step}) @ beta for step in (half, -half))
+        return (up - down)[: self.explored]
+
     def high(self, spec: Spec, by: str) -> np.ndarray:
-        """Months where ``by`` is above its middle value, or that fall in November to April."""
+        """Rows where ``by`` is above its middle value, or is yes, or that fall in November to April."""
         if by == TIME_OF_YEAR:
             return np.isin(months(self.frame).month, _COOL_MONTHS)
-        return self.frame[by].shift(spec.delay(by)).to_numpy(float) > self._median[by]
+        return self.frame[by].shift(spec.delay(by)).to_numpy(float) > self._middle[by]
 
     # --- plumbing ---------------------------------------------------------------------
 
@@ -151,26 +174,35 @@ class Regression:
     def _known(self, terms: np.ndarray, y: np.ndarray) -> np.ndarray:
         return ~np.isnan(terms).any(axis=1) & ~np.isnan(y) & (np.arange(len(y)) < self.explored)
 
+    def _hour(self) -> np.ndarray:
+        return pd.DatetimeIndex(self.frame.index).hour.to_numpy()
+
     def _coefficients(self, spec: Spec) -> np.ndarray:
-        terms, y = self._terms(spec), self._y()
-        known = self._known(terms, y)
-        return _fit(terms, y, known)
+        if spec not in self._known_fits:
+            terms, y = self._terms(spec), self._y()
+            self._known_fits[spec] = _fit(terms, y, self._known(terms, y))
+        return self._known_fits[spec]
 
     def _terms(self, spec: Spec, moved: dict[str, float] | None = None) -> np.ndarray:
-        """The time of year, every column at its delay, and whatever the changes add."""
+        """The time, every column at its delay, and whatever the changes add."""
         x = {
             c: ((self.frame[c].shift(spec.delay(c)) + (moved or {}).get(c, 0.0) - self._centre[c]) / self._spread[c]).to_numpy(float)
             for c in spec.columns
         }
         month = months(self.frame).month.to_numpy()
         terms = [np.ones(len(month)), *((month == m).astype(float) for m in range(2, 13)), *x.values()]
+        hours = [(self._hour() == h).astype(float) for h in range(1, 24)] if self.every == "hour" else []
+        terms += hours
         for change in dict.fromkeys(c for c in spec.changes if c.kind != "delay"):
             if change.kind == "curve":
                 terms.append(x[change.column] ** 2)
-            elif change.kind == "together":
+            elif change.kind == "together" or change.by in self._yes_or_no:
+                # Split by yes or no comes to the same thing, and keeps that column's own effect readable.
                 terms.append(x[change.column] * x[change.by])
+            elif change.by == HOUR_OF_DAY:
+                terms += [hour * x[change.column] for hour in hours]
             else:
-                # Which group a month is in does not move with the column, so its effect is read within each.
+                # Which group a row is in does not move with the column, so its effect is read within each.
                 high = self.high(spec, change.by).astype(float)
                 if change.by != TIME_OF_YEAR:
                     terms.append(high)

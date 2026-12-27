@@ -36,7 +36,10 @@ def test_off_by_default_and_only_bundled_data(client):
     assert client().post(URL).status_code == 503
     assert client(analyst_live_enabled=True).post("/insights/nope/search").status_code == 404
     assert client().post(EXPLAIN).status_code == 503
-    assert client(analyst_live_enabled=True).post("/insights/climate/explain/nope").status_code == 404
+    live = client(analyst_live_enabled=True)
+    assert live.post("/insights/climate/explain/nope").status_code == 404
+    # The search tests monthly patterns, and bike rides are by the hour.
+    assert live.post("/insights/bikes/search").status_code == 404
 
 
 def test_known_climate_patterns_hold_up_and_the_smooth_one_is_not_claimed(client, monkeypatch):

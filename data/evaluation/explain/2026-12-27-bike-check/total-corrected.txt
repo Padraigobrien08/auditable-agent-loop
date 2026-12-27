@@ -1,0 +1,30 @@
+2011-01-01 00:00 to 2012-05-01 23:00, average 155 rides an hour
+typical miss 116.4 from hour and month alone, 90.1 with the plain regression
+round 1: 11 of 79 pass
+  split workday hour_of_day: p=0.00000, 90.1 to 72.5
+  split temperature hour_of_day: p=0.00001, 90.1 to 86.4
+  split days_open hour_of_day: p=0.03487, 90.1 to 88.4
+  delay humidity 1: p=0.00114, 90.1 to 89.7
+  delay temperature 1: p=0.01809, 90.1 to 89.7
+  together temperature workday: p=0.02163, 90.1 to 89.8
+  split temperature workday: p=0.02163, 90.1 to 89.8
+  split wet hour_of_day: p=0.03343, 90.1 to 89.8
+round 2: 6 of 78 pass
+  split temperature hour_of_day: p=0.00001, 72.5 to 68.4
+  split days_open hour_of_day: p=0.02189, 72.5 to 70.2
+  delay humidity 1: p=0.00000, 72.4 to 71.4
+  delay temperature 1: p=0.00225, 72.4 to 71.5
+  split wet hour_of_day: p=0.00457, 72.5 to 71.8
+  delay wind 2: p=0.04561, 72.4 to 72.5
+round 3: 6 of 77 pass
+  split days_open hour_of_day: p=0.00002, 68.4 to 63.9
+  delay humidity 1: p=0.00000, 68.4 to 67.3
+  delay temperature 1: p=0.00651, 68.4 to 67.4
+  split wet hour_of_day: p=0.01524, 68.4 to 67.7
+  delay humidity 2: p=0.04421, 68.4 to 68.1
+  delay humidity 6: p=0.04749, 68.3 to 68.2
+round 4: 4 of 76 pass
+  together temperature days_open: p=0.03009, 63.9 to 62.2
+  delay humidity 1: p=0.00000, 64.0 to 63.0
+  split wet hour_of_day: p=0.01082, 63.9 to 63.1
+  delay temperature 1: p=0.00543, 64.0 to 63.1
