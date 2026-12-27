@@ -1,6 +1,14 @@
 "use client";
 
-import { columnLabel, type Claim, type Explanation, type InvestigationEvent, type OddPeriod } from "@/lib/investigation-events";
+import {
+  columnLabel,
+  groupByTeam,
+  type Claim,
+  type Explanation,
+  type InvestigationEvent,
+  type Lane,
+  type OddPeriod,
+} from "@/lib/investigation-events";
 import { useLiveRun } from "@/lib/use-live-run";
 
 const GROUPS: { status: Claim["status"]; title: string }[] = [
@@ -31,6 +39,11 @@ function title(step: InvestigationEvent): string {
   if (step.tool === "search") return "Tried every simple change";
   if (step.tool === "look_at") return "Took a closer look";
   if (step.tool === "stop") return "Decided to stop";
+  if (step.tool === "assign") return "Split up the work";
+  if (step.tool === "worst_misses") return "Looked for the worst misses";
+  if (step.tool === "report") return step.result.gone ? "Ended early" : "Reported back";
+  if (step.tool === "combine") return "Tested the findings again, together";
+  if (step.tool === "enough") return "Decided that was enough";
   if (step.tool === "explain_results") return "What do the results mean?";
   if (step.tool === "name_events") return "What happened in the periods it got most wrong?";
   if (step.tool === "make_column" && !step.ok) return "Tried to make a new column";
@@ -51,15 +64,52 @@ function Lines({ heading, lines }: Readonly<{ heading: string; lines: string[] }
   ) : null;
 }
 
-function Step({ step }: Readonly<{ step: InvestigationEvent }>) {
+/** Who did a step. In a team the agent outside the lanes is the lead. */
+function doer(step: InvestigationEvent): string {
+  if (step.by === "code") return "Code";
+  return step.investigator === "lead" ? "Lead" : "Agent";
+}
+
+function laneStatus(steps: InvestigationEvent[], running: boolean): string {
+  const report = steps.findLast((s) => s.tool === "report" && (s.ok || s.result.gone === true));
+  if (report) return report.ok ? "Finished" : "Didn’t finish";
+  return running ? "Working" : "Stopped";
+}
+
+function Lanes({ lanes, running }: Readonly<{ lanes: Lane[]; running: boolean }>) {
+  return (
+    <li className="py-4">
+      <div className={`grid gap-x-8 gap-y-8 ${lanes.length > 1 ? "md:grid-cols-2" : ""} ${lanes.length > 2 ? "lg:grid-cols-3" : ""}`}>
+        {lanes.map((lane) => {
+          // What the regression says after each change is the same detail in every lane, so it is left out.
+          const shown = lane.steps.filter((s) => s.tool !== "look");
+          return (
+            <section key={lane.question} aria-label={lane.question} className="min-w-0 border-t-2 border-[var(--foreground)] pt-3">
+              <h3 className="font-semibold">{lane.question}</h3>
+              <p className="text-[13px] text-[var(--muted)]">{laneStatus(lane.steps, running)}</p>
+              <ol className="mt-1 divide-y divide-[var(--border)] text-[14px]">
+                {shown.map((step) => (
+                  <Step key={step.seq} step={step} inLane />
+                ))}
+              </ol>
+            </section>
+          );
+        })}
+      </div>
+    </li>
+  );
+}
+
+function Step({ step, inLane = false }: Readonly<{ step: InvestigationEvent; inLane?: boolean }>) {
   const directions = Object.entries((step.result.directions ?? {}) as Record<string, string>);
   const reasons = (step.result.reasons ?? {}) as Record<string, string>;
+  const rows = (step.result.rows ?? []) as string[];
   const shows = step.tool === "regression" || step.tool === "look";
   return (
-    <li className="max-w-[65ch] py-4">
+    <li className={inLane ? "py-3 [overflow-wrap:anywhere]" : "max-w-[65ch] py-4"}>
       <p className="font-semibold">
         {title(step)}{" "}
-        <span className="text-[13px] font-normal text-[var(--muted)]">{step.by === "code" ? "Code" : "Agent"}</span>
+        {inLane ? null : <span className="text-[13px] font-normal text-[var(--muted)]">{doer(step)}</span>}
       </p>
       {step.why ? <p className="mt-1">{step.why}</p> : null}
       {directions.map(([column, direction]) => (
@@ -68,13 +118,24 @@ function Step({ step }: Readonly<{ step: InvestigationEvent }>) {
         </p>
       ))}
       <p className="mt-1 tabular-nums">
-        {step.ok ? "" : "Not used: "}
-        {step.summary}
+        {step.ok || step.result.gone ? "" : "Not used: "}
+        {step.tool === "report" && step.ok ? ((step.result.answer as string | undefined) ?? step.summary) : step.summary}
       </p>
-      {step.tool === "look_at" && step.ok ? (
+      {step.tool === "report" && step.result.unexplained ? (
+        <p className="mt-1">
+          <span className="text-[var(--muted)]">Still unexplained:</span> {step.result.unexplained as string}
+        </p>
+      ) : null}
+      {step.tool === "combine" ? (
+        <>
+          <Lines heading="Kept" lines={(step.result.changes ?? []) as string[]} />
+          <Lines heading="Dropped" lines={(step.result.dropped ?? []) as string[]} />
+        </>
+      ) : null}
+      {rows.length && step.ok ? (
         <details className="mt-2 text-[13px]">
           <summary className="cursor-pointer underline underline-offset-4">What it saw</summary>
-          <Lines heading="" lines={(step.result.rows ?? []) as string[]} />
+          <Lines heading="" lines={rows} />
         </details>
       ) : null}
       {shows ? (
@@ -100,6 +161,16 @@ function Answer({ answer }: Readonly<{ answer: Explanation }>) {
         This shows what goes together, not what causes what.
         {answer.left_out.length ? ` Left out as results: ${answer.left_out.join(", ")}.` : ""}
       </p>
+      {answer.gaps.length ? (
+        <div className="mt-4 max-w-[65ch] rounded-control border border-[var(--border)] px-4 py-3">
+          <p className="font-medium">Some of the work is missing</p>
+          <ul className="mt-1">
+            {answer.gaps.map((gap) => (
+              <li key={gap}>{gap}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {GROUPS.map(({ status, title: heading }) => {
         const claims = answer.claims.filter((c) => c.status === status);
         return claims.length ? (
@@ -157,7 +228,10 @@ export function ColumnExplainer({ dataset, target }: Readonly<{ dataset: string;
   const url = `/api/insights/${encodeURIComponent(dataset)}/explain/${encodeURIComponent(target)}`;
   const { events, status, problem, start, stop } = useLiveRun(url, "explanation");
   const running = status === "running";
-  const steps = events.filter((e) => e.kind === "step");
+  const items = groupByTeam(events);
+  // Once the team starts, what came before it is folded away.
+  const teamAt = Math.max(0, items.findIndex(Array.isArray) - 1);
+  const groundwork = items.slice(0, teamAt) as InvestigationEvent[];
   const answer = events.find((e) => e.kind === "explanation")?.explanation ?? null;
 
   return (
@@ -176,13 +250,29 @@ export function ColumnExplainer({ dataset, target }: Readonly<{ dataset: string;
       ) : null}
       {status === "stopped" ? <p className="mt-6 text-[var(--muted)]">You stopped it before it finished.</p> : null}
       {answer ? <Answer answer={answer} /> : null}
-      {steps.length || running ? (
+      {items.length || running ? (
         <section aria-label="Experiments" className="mt-10">
           <h2 className="text-lg font-semibold">{answer ? "How it got there" : "Working on it"}</h2>
           <ol aria-live="polite" className="mt-2 divide-y divide-[var(--border)]">
-            {steps.map((step) => (
-              <Step key={step.seq} step={step} />
-            ))}
+            {groundwork.length ? (
+              <li className="py-4">
+                <details>
+                  <summary className="cursor-pointer font-semibold">Before the team started ({groundwork.length} {groundwork.length === 1 ? "step" : "steps"})</summary>
+                  <ol className="mt-2 divide-y divide-[var(--border)]">
+                    {groundwork.map((step) => (
+                      <Step key={step.seq} step={step} />
+                    ))}
+                  </ol>
+                </details>
+              </li>
+            ) : null}
+            {items.slice(teamAt).map((item, index) =>
+              Array.isArray(item) ? (
+                <Lanes key={`lanes-${index}`} lanes={item} running={running} />
+              ) : (
+                <Step key={item.seq} step={item} />
+              ),
+            )}
           </ol>
         </section>
       ) : null}

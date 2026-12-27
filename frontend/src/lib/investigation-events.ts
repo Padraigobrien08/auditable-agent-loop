@@ -72,6 +72,8 @@ export type Explanation = {
   detail: string;
   claims: Claim[];
   odd_periods: OddPeriod[];
+  /** What is missing because an investigator failed or ran out of time. */
+  gaps: string[];
   left_out: string[];
   experiments: number;
   kept: number;
@@ -117,6 +119,31 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
   } finally {
     reader.releaseLock();
   }
+}
+
+export type Lane = { question: string; steps: InvestigationEvent[] };
+
+/**
+ * A team's steps in the order to show them: the lead's one by one, and each round of investigators as lanes
+ * side by side. Lanes come from the lead's list of questions, so they do not move as steps arrive.
+ */
+export function groupByTeam(events: InvestigationEvent[]): (InvestigationEvent | Lane[])[] {
+  const items: (InvestigationEvent | Lane[])[] = [];
+  let lanes: Lane[] = [];
+  for (const event of events) {
+    if (event.kind !== "step") continue;
+    const lane = lanes.find((l) => l.question === event.arguments.job);
+    if (lane) {
+      lane.steps.push(event);
+      continue;
+    }
+    items.push(event);
+    if (event.tool === "assign" && event.ok) {
+      lanes = ((event.result.jobs ?? []) as string[]).map((question) => ({ question, steps: [] }));
+      items.push(lanes);
+    }
+  }
+  return items;
 }
 
 /** Steps the agent asked for at the same time share a round, so they are shown together. */

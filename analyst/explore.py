@@ -261,7 +261,7 @@ class _Explorer(_Explainer):
             f"{outcome}{where}", {"kept": kept, "change": self._new_column(name), "p": verdict.p},
         )
         if not kept:
-            summary += f" {name} is not in the regression, but you can still use it to make another column."
+            self._to_show = {"note": f"{name} is not in the regression, but you can still use it to make another column."}
         return summary, result
 
     def _new_column(self, name: str) -> str:

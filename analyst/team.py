@@ -155,7 +155,9 @@ class _Investigator(_Explorer):
         if not lines:
             raise ToolError("There are too few rows like that. Use wider limits.")
         self._usable = True
-        return f"Where {' and '.join(self._in_words(c) for c in conditions)}: {'; '.join(lines)}.", {"rows": lines}
+        where = " and ".join(self._in_words(c) for c in conditions)
+        self._to_show = {"worst_misses": lines}
+        return f"{where[0].upper()}{where[1:]}, the worst is {lines[0]}.", {"rows": lines}
 
     def _report(self, _: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         self.report = {k: words for k in ("answer", "unexplained") if (words := self.checked(arguments.get(k)))}
@@ -280,7 +282,7 @@ class _Lead(_Explorer):
             if problem:
                 self._gaps.append(f"One investigator {problem}. It was asked: {questions[name].question}")
                 yield self.step("report", ok=False, summary=f"This investigator {problem}. The others carried on.",
-                                result={"error": errors[name]} if errors[name] else {}).model_copy(
+                                result={"gone": True, **({"error": errors[name]} if errors[name] else {})}).model_copy(
                     update={"investigator": name, "arguments": {"job": questions[name].question}})
         yield self._combine(found)
         self.tell({"reports": [

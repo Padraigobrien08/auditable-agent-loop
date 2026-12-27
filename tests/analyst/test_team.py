@@ -141,7 +141,7 @@ def test_a_crash_loses_only_what_was_not_yet_proven():
     assert _held(answer) == {STORMY, WEEKENDS}
     assert answer.gaps == [f"One investigator broke off. It was asked: {WEATHER}"]
     failed = next(e for e in events if e.investigator == "a1" and not e.ok)
-    assert failed.result == {"error": "ZeroDivisionError"} and "boom" not in failed.model_dump_json()
+    assert failed.result == {"gone": True, "error": "ZeroDivisionError"} and "boom" not in failed.model_dump_json()
 
 
 def test_one_that_hangs_is_left_behind_and_its_money_counted():
@@ -256,6 +256,7 @@ def test_no_agent_sees_the_later_days():
     })
     events, _ = _run(team)
     worst = next(e for e in events if e.tool == "worst_misses")
-    assert worst.ok and worst.summary.startswith("Where in rain: ") and len(worst.result["rows"]) == 5
+    assert worst.ok and worst.summary.startswith("In rain, the worst is ") and len(worst.result["rows"]) == 5
     told = "".join(team.told)
+    assert worst.result["rows"][4] in told
     assert "August 2020" not in told and "September 2020" not in told

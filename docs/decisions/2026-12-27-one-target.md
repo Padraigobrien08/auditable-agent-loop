@@ -15,7 +15,7 @@ Padraig's point: the search claimed too much and tried to do too much at once.
 In study 4's practice, all four wrong judgements were contradicted by another agent in the same run, since
 each worked alone on a link. A single target needs far fewer judgements.
 
-## The freer version, now the default
+## The freer version, `?mode=free`
 
 Padraig, later the same day: the steps below are too rigid. Each fixed step had solved a problem, but together
 they left the agent filling in a form. So the rules of evidence stay fixed and the path is free.
@@ -42,8 +42,8 @@ would be harder to read, and hidden tries harder to count. It is the next step i
 
 ## The team, `?mode=team`
 
-Built 2026-12-27 in `analyst/team.py`, because five copies of one agent all did the same thing (F45). It has run
-only with scripted agents, and the page does not show it properly yet.
+Built 2026-12-27 in `analyst/team.py`, because five copies of one agent all did the same thing (F45). The page
+`/explain` runs it and shows the investigators side by side. It has run only with scripted agents.
 
 1. The lead says which columns are results. Code runs its search once, for everyone.
 2. The lead gives up to three investigators different questions. They work at the same time.

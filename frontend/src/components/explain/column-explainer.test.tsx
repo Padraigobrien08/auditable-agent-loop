@@ -12,7 +12,7 @@ const claim = (status: string, headline: string, meaning: string | null = null) 
 const odd = (when: string, event: string | null, sure: string) => ({ when, miss: "0.2 lower than the regression says", seen: "In rain.", event, sure });
 const ANSWER = {
   ...base, seq: 5, kind: "explanation", by: "code", tool: null,
-  explanation: { target: "sales", headline: "1 column clearly goes with sales.", detail: "Typical miss 0.5.", odd_periods: [odd("1976", "A drought.", "know"), odd("1981", "A strike.", "guess"), odd("1990", null, "know")], claims: [claim("held_up", "Heat.", "People buy more in summer."), claim("no_clear_sign", "Chess.")], left_out: ["queues"], experiments: 1, kept: 1, explored: "1960 to 1999", held_back: "2000 to 2019", explanation: "A guess.", would_disprove: null },
+  explanation: { target: "sales", headline: "1 column clearly goes with sales.", detail: "Typical miss 0.5.", odd_periods: [odd("1976", "A drought.", "know"), odd("1981", "A strike.", "guess"), odd("1990", null, "know")], claims: [claim("held_up", "Heat.", "People buy more in summer."), claim("no_clear_sign", "Chess.")], gaps: [], left_out: ["queues"], experiments: 1, kept: 1, explored: "1960 to 1999", held_back: "2000 to 2019", explanation: "A guess.", would_disprove: null },
 };
 
 async function run(events: unknown[], status = 200) {
@@ -60,6 +60,25 @@ it("shows a closer look and a column the agent made", async () => {
   expect(steps.getByText("8 am: 3, expected 53.")).toBeTruthy();
   expect(steps.getByText(/Tried: a new column, “stormy”: wind from 35/)).toBeTruthy();
   expect(steps.getByText("Tried to make a new column")).toBeTruthy();
+});
+
+it("shows a team side by side, in the lead’s order, and what is missing", async () => {
+  const lead = { ...base, investigator: "lead", kind: "step" };
+  const from = (seq: number, investigator: string, job: string, rest: object) => ({ ...base, seq, investigator, kind: "step", arguments: { job }, ...rest });
+  const ASSIGN = { ...lead, seq: 1, tool: "assign", summary: "Gave out 2 jobs.", result: { jobs: ["Who comes?", "What does rain do?"] } };
+  const RAIN = from(2, "a2", "What does rain do?", { tool: "worst_misses", summary: "Where in rain: Monday." });
+  const FAILED = from(3, "a2", "What does rain do?", { tool: "report", ok: false, summary: "This investigator broke off. The others carried on.", result: { gone: true } });
+  const REPORT = from(4, "a1", "Who comes?", { tool: "report", summary: "Reported back.", result: { answer: "Commuters.", unexplained: "Holidays." } });
+  const COMBINE = { ...lead, seq: 5, by: "code", tool: "combine", summary: "1 of 2 still helps.", result: { changes: ["a new column, “commute”: 7 am to 9 am"], dropped: ["“wet”, found twice"] } };
+  await run([{ ...REGRESSION, investigator: "lead", seq: 0 }, ASSIGN, RAIN, FAILED, REPORT, COMBINE, { ...ANSWER, seq: 6, explanation: { ...ANSWER.explanation, gaps: ["One investigator broke off."] } }]);
+  const steps = within(screen.getByRole("region", { name: "Experiments" }));
+  expect(steps.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Who comes?", "What does rain do?"]);
+  expect(steps.getByRole("region", { name: "Who comes?" }).textContent).toMatch(/Finished.*Commuters\..*Still unexplained: Holidays\./);
+  expect(steps.getByRole("region", { name: "What does rain do?" }).textContent).toMatch(/Didn’t finish.*Where in rain: Monday\..*broke off/);
+  expect(steps.getByText("“wet”, found twice")).toBeTruthy();
+  expect(steps.getByText("Before the team started (1 step)")).toBeTruthy();
+  expect(steps.queryByText(/Not used/)).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Answer" })).getByText("One investigator broke off.")).toBeTruthy();
 });
 
 it("marks everything the agent only thinks as unchecked", async () => {
