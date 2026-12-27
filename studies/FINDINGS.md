@@ -496,6 +496,25 @@ predicted, and looked them up in NOAA's records.
 - **Do not claim**: that weather caused these misses, or that the eight days are a fair sample. They were picked for being bad.
 - **Source**: `demo/datasets/bikes_records.csv`, `studies/supporting/records_as_columns.py`
 
+### F53. With records, strange days get a sourced account. The agent calls everything recorded
+*Practice, three real team runs on bikes up to 1 May 2012, 2026-12-27.* Each run was asked about the same six days.
+- **Before** (six team runs, F48 and F51): no event was named on any of 36 days asked about. 31 were "no idea" and 5 were vague guesses.
+- **With records**: 9 of 18 had a sourced account: the same three days in every run. All three runs named Hurricane Irene and
+  Tropical Storm Lee.
+- **The agent said "recorded" for all 18**, also where it wrote "nothing stands out". Code took that label away from the
+  other 9. Asked for its own word on how sure it is, this model does not give a useful one. The check in code does the work.
+- **A fault of ours**: those 9 were then shown as guesses, so the page said "guess: nothing stands out". They now
+  count as "no idea".
+- **Do not claim**: that the agent found these events. Code looked the days up and put the record in front of it. Left to
+  choose, investigators looked a day up once in 54 turns.
+- **Source**: `data/evaluation/explain/2026-12-27-bikes-team-records/`
+
+### F54. The lead kept handing out work that was already done
+*The same three runs.* 5 of 9 jobs asked how one column's effect changes by hour, which code's search had just tested. In run 2 no
+investigator tried anything new. None of the 11 tries was kept, so in nine team runs it is 0 of 39.
+- **What we changed**: code refuses such a job and says why. Not yet checked with a real model.
+- **What held**: all 9 reports arrived. Of the 18 before, 2 were lost (F49, F51).
+
 ## Predictions, written before the results
 
 | Study | Prediction | Outcome |
@@ -528,7 +547,8 @@ predicted, and looked them up in NOAA's records.
 | Explain, freer agent on bikes | 5 | $0.33 |
 | Explain, team on bikes | 3 | $0.22 |
 | Explain, team on bikes, after fixes | 3 | $0.17 |
-| **Total** | **971** | **$7.30** (from unrounded figures) |
+| Explain, team on bikes, with records | 3 | $0.15 |
+| **Total** | **974** | **$7.45** (from unrounded figures) |
 
 ## For the write-up
 

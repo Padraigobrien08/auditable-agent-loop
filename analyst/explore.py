@@ -93,6 +93,7 @@ class _Explorer(_Explainer):
         super().__init__(table, target, limit, model, chooser, prompt.format(
             every=table.every, period="day" if table.every == "hour" else "year",
             stretches=_STRETCHES[table.every], tries=self.most_tries, records=self._about_records(table),
+            hour_or_season="hour" if table.every == "hour" else "time of year",
         ))
         self._searched: list[Spec] = []
         self._tried_by_code = 0

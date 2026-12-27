@@ -295,3 +295,25 @@ def test_the_lead_is_told_what_counts_before_it_sums_up():
     _run(team)
     told = json.loads(json.loads(team.told[-1])[-1]["content"])["before_you_sum_up"]
     assert "“weekend”" in told["clearly_helps"] and not set(told["clearly_helps"]) & set(told["no_clear_sign_it_matters"])
+
+
+def test_a_job_that_code_has_already_done_is_refused():
+    settled = call("assign", why="x", jobs=[{"question": "Does heat matter more at noon?", "about": ["hour", "heat"]}])
+    events, _ = _run(Team([settled, _jobs(TIMES), ENOUGH], {TIMES: [WEEKEND]}))
+    first, second = [e for e in events if e.tool == "assign"]
+    assert not first.ok and "already tested" in first.summary
+    assert second.ok  # The hour and the weekday together are not settled.
+
+
+def test_two_ranges_that_cannot_both_hold_are_explained():
+    both = call("worst_misses", why="x", conditions=[{"on": "hour", "from": 7, "to": 9}, {"on": "hour", "from": 16, "to": 18}])
+    events, _ = _run(Team([_jobs(WEATHER), ENOUGH], {WEATHER: [both, STORM]}))
+    assert "one range at a time" in next(e for e in events if e.tool == "worst_misses").summary
+
+
+def test_an_investigator_may_stop_when_its_idea_is_already_in_the_regression():
+    # A delay of none is what every column starts with.
+    known = call("delay", why="x", column="heat", hours=0)
+    events, answer = _run(Team([_jobs(WEATHER), ENOUGH], {WEATHER: [known, STOP]}))
+    assert "already has that" in next(e for e in events if e.tool == "delay").summary
+    assert [e.ok for e in events if e.tool == "stop"] == [True] and answer.gaps == []

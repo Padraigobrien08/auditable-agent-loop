@@ -98,9 +98,9 @@ def test_only_what_the_record_backs_is_called_recorded():
     periods = _claims("People stayed in because of Storm Zelda.")
     flood = next(p for p in periods if p.when == "Monday 10 February 2020")
     assert (flood.sure, flood.source) == ("recorded", "The weather office") and FLOOD in flood.record
-    # Nothing stands out on the other days, so there the same claim is only a guess.
-    others = [p.sure for p in periods if p is not flood]
-    assert others and set(others) == {"guess"}
+    # Nothing stands out on the other days, so there the same claim has nothing behind it.
+    others = [(p.sure, p.event) for p in periods if p is not flood]
+    assert others and set(others) == {("no_idea", None)}
 
 
 def test_an_ordinary_day_cannot_be_the_reason_even_with_no_name_in_the_claim():
@@ -110,7 +110,8 @@ def test_an_ordinary_day_cannot_be_the_reason_even_with_no_name_in_the_claim():
 
 def test_a_name_the_record_does_not_have_makes_it_a_guess():
     periods = _claims("The city shut down for Hurricane Boris.")
-    assert {p.sure for p in periods} == {"guess"}
+    assert {p.when for p in periods if p.sure == "guess"} == {"Monday 10 February 2020"}
+    assert "recorded" not in {p.sure for p in periods}
 
 
 def test_recorded_is_not_an_answer_where_there_are_no_records():

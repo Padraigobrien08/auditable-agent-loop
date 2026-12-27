@@ -44,7 +44,8 @@ it is sometimes far from what you would expect. Code has fitted a regression on 
 change to it, and does all the calculation. Your investigators can look closely at any {period}, make new columns out \
 of what they know about the world, and test them. {records}Answer each question by calling the tool you are given.
 
-Give each investigator a different job, so they do not repeat each other. A good job is a question about people or \
+Give each investigator a different job, so they do not repeat each other, and none that code has already done: how one \
+column, or two together, change the answer, or how a column's effect changes by {hour_or_season}. A good job is a question about people or \
 habits in the real world that new columns could answer. It is about something that happens again and again, not about \
 one {period}. You see an earlier \
 period only. What is left is tested on a later one.
@@ -158,10 +159,16 @@ class _Investigator(_Explorer):
 
     def _act(self, name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         if name != "worst_misses":
-            answer = super()._act(name, arguments)
+            try:
+                answer = super()._act(name, arguments)
+            except IdeaError:
+                self._looked = True  # Hearing that the regression already has it can also be the answer.
+                raise
             self._looked = self._looked or name in ("look_at", "look_up")
             return answer
         conditions = self._conditions(arguments.get("conditions"))
+        if len({c.on for c in conditions}) < len(conditions):
+            raise ToolError("All conditions must hold at once, so give each thing one range. Ask about one range at a time.")
         rows = np.min([self._rows_where(c) for c in conditions], axis=0) == 1
         lines = [f"{p.when}: {p.miss}" for p in self._odd_periods(5, rows)]
         if not lines:
@@ -177,7 +184,7 @@ class _Investigator(_Explorer):
 
 
 class _Lead(_Explorer):
-    prompt_version = 3
+    prompt_version = 4
     shows_worst = False  # It made the lead ask about single days.
 
     def __init__(self, table: Table, target: str, limit: float, model: Model, seconds: float) -> None:
@@ -232,6 +239,9 @@ class _Lead(_Explorer):
             if not isinstance(about, list) or not about or not set(about) <= allowed:
                 raise ToolError(f"about must list some of {', '.join(sorted(allowed))}.")
             job = Job(question, tuple(sorted(set(about))))
+            if self._settled(job):
+                raise ToolError(f"Code has already tested how the effect of each column changes by hour, so {question!r} is "
+                                "settled. Ask about something it could not try: weekdays, months, or several things at once.")
             if any(job.about == other.about or job.question == other.question for other in jobs):
                 raise ToolError("Two of those jobs are about the same things. Make them different.")
             if any(job.question == other.question for other in self._asked):
@@ -239,6 +249,10 @@ class _Lead(_Explorer):
             jobs.append(job)
         self._jobs = jobs
         return f"Gave out {len(jobs)} {'job' if len(jobs) == 1 else 'jobs'}.", {"jobs": [j.question for j in jobs]}
+
+    def _settled(self, job: Job) -> bool:
+        """Whether code's search has answered it: the hour, alone or with one column."""
+        return "hour" in job.about and len(job.about) <= 2 and set(job.about) <= {"hour", *self._spec.columns}
 
     def _usual_jobs(self) -> list[Job]:
         times, columns = tuple(_TIMES[self._table.every]), tuple(self._usable_columns())

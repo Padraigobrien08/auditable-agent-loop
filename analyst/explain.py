@@ -27,7 +27,7 @@ from .regression import HOUR_OF_DAY, LONGEST_DELAY, TIME, TIME_OF_YEAR, Change, 
 from .workbench import ToolError
 
 #: Raise it when the instructions or what the tools report change.
-PROMPT_VERSION = 7
+PROMPT_VERSION = 8
 MOST_EXPERIMENTS = 4
 _ALLOWED = 0.05
 _WORST_PERIODS = 3
@@ -198,9 +198,10 @@ class _Explainer(Conversation):
                 if sure not in levels:
                     raise ToolError(f"For {name}, sure must be one of {', '.join(levels)}.")
                 event = None if sure == "no_idea" else self.checked(answer.get("event"))
-                # Not refused, since asking again costs money. It is only not called recorded.
-                if sure == "recorded" and not self._backed(days[name], event):
-                    sure = "guess"
+                if sure == "recorded":
+                    # Not refused, since asking again costs money. Agents say this of every day, even an ordinary one.
+                    sure = self._how_sure(days[name], event)
+                    event = None if sure == "no_idea" else event
                 days[name].sure = sure  # type: ignore[assignment]
                 days[name].event = event
             recorded = sum(p.sure == "recorded" and p.event is not None for p in self._odd)
@@ -336,16 +337,19 @@ class _Explainer(Conversation):
         early, records = self._table.explored.index, self._table.records
         return records.on(day, str(early[0])[:10], str(early[-1])[:10]) if records else None
 
-    def _backed(self, period: OddPeriod, event: str | None) -> bool:
-        """Whether something stands out in the record of that day, and it has every name the agent used."""
+    def _how_sure(self, period: OddPeriod, event: str | None) -> str:
+        """
+        What an event that the agent calls recorded should be called. If nothing stands out that day, its only
+        ground is gone. If it has a name the record does not, that came from somewhere else, so it is a guess.
+        """
         record = self._record_of(f"{pd.Timestamp(period.when):%Y-%m-%d}") if period.record else None
         if record is None or not record.unusual or event is None:
-            return False
+            return "no_idea"
         about = self._table.columns[self._target].about
         known = set(re.findall(r"[a-z]+", f"{record.words} {period.when} {period.source} {about}".lower()))
         # A capital at the start of a sentence need not be a name.
         names = re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][A-Za-z]+", event)
-        return all(name.lower() in known for name in names)
+        return "recorded" if all(name.lower() in known for name in names) else "guess"
 
     def _seen_in(self, period: str) -> str:
         """The other columns in that day or year, as the table has them."""
@@ -552,7 +556,8 @@ def _meaning_tool(names: list[str]) -> dict[str, Any]:
 
 def _events_tool(names: list[str], levels: tuple[str, ...]) -> dict[str, Any]:
     from_records = (
-        "recorded: the records shown for that day say it, and it could change what people did. Use only what they say. "
+        "recorded: something stands out in the records shown for that day, and it could change what people did. Use only "
+        "what they say. If nothing stands out, choose one of the others. "
         if "recorded" in levels else ""
     )
     return tool(

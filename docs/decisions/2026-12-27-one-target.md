@@ -79,7 +79,8 @@ of the days the regression got most wrong. It is for saying what happened, not f
 - **How unusual, not only what.** Code says how the day compares with the others the agent may see. "It rained" explains
   nothing where it often rains.
 - **The agent may call an event recorded only if** something stands out that day and the record has every name it used.
-  Otherwise code calls it a guess. This does not check the meaning: a claim with no name in it can still be wrong. So the page
+  If nothing stands out, code calls it no idea, and if a name is missing, a guess. In real runs the agent said "recorded" of
+  every day, so this check matters (F53). This does not check the meaning: a claim with no name in it can still be wrong. So the page
   always shows the record beside it, and says it may not be the reason.
 - **Chosen: a small file in the repo.** The same answer every time, nothing to fail in the middle of a run, and no text
   from the open internet that could steer an agent. It would be wrong for uploaded data, whose place and dates we
